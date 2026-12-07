@@ -92,8 +92,30 @@ const putDay = (date, times) => {
   else db.prepare('DELETE FROM days WHERE date=?').run(date);
 };
 
-const expireUnpaid = () => db.prepare(`UPDATE bookings SET status='cancelled', cancel_reason='unpaid'
-  WHERE status='booked' AND pay_status='pending' AND expires_at < ?`).run(new Date().toISOString());
+db.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`);
+const metaGet = (k) => db.prepare('SELECT v FROM meta WHERE k=?').get(k)?.v;
+const metaSet = (k, v) => db.prepare('INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, v);
+const adminLink = () => (SITE_URL ? `\n${SITE_URL}/#admin` : '');
+
+function expireUnpaid() {
+  const rows = db.prepare(`SELECT * FROM bookings WHERE status='booked' AND pay_status='pending' AND expires_at < ?`).all(new Date().toISOString());
+  for (const b of rows) {
+    db.prepare(`UPDATE bookings SET status='cancelled', cancel_reason='unpaid' WHERE id=?`).run(b.id);
+    notifyMaster(`⌛ Предоплата не поступила — время освобождено\n${b.name}, ${b.phone}\n${b.date} в ${b.time}, ${b.service}`);
+  }
+}
+// Каждую минуту: снимаем неоплаченные брони и раз в день присылаем мастеру сводку на сегодня.
+const DIGEST_HOUR = Number(process.env.DIGEST_HOUR ?? 9);
+function dailyDigest() {
+  const now = new Date(), day = ymd(now);
+  if (DIGEST_HOUR < 0 || now.getHours() < DIGEST_HOUR || metaGet('digest') === day) return;
+  metaSet('digest', day);
+  const rows = db.prepare(`SELECT * FROM bookings WHERE status='booked' AND date=? ORDER BY time`).all(day);
+  if (!rows.length) return;
+  notifyMaster(`☀️ Записи на сегодня (${rows.length}):\n` + rows.map((b) => `${b.time} — ${b.name}, ${b.service}, ${b.phone}` +
+    (b.pay_status === 'claimed' ? ' (проверьте предоплату)' : b.pay_status === 'paid' ? ' (предоплата получена)' : '')).join('\n') + adminLink());
+}
+function housekeeping() { try { expireUnpaid(); dailyDigest(); } catch (e) { console.error('housekeeping', e); } }
 function freeSlots() {
   expireUnpaid();
   const today = ymd(new Date()), hm = nowHM(), taken = new Set();
@@ -183,7 +205,7 @@ async function api(req, res, url) {
   }
 
   if (p === '/api/bookings' && m === 'POST') {
-    if (limited(req, 'b', 8, 36e5)) return send(res, 429, { error: 'Слишком много записей с этого устройства. Напишите мастеру напрямую.' });
+    if (limited(req, 'b', Number(process.env.BOOKING_LIMIT || 30), 36e5)) return send(res, 429, { error: 'Слишком много записей с этого устройства. Напишите мастеру напрямую.' });
     const b = await readBody(req);
     const name = clean(b.name, 60), phone = clean(b.phone, 30), key = phoneKey(phone), comment = clean(b.comment, 300);
     const svc = s.services.find((x) => x.id === b.serviceId);
@@ -218,6 +240,28 @@ async function api(req, res, url) {
       notifyMaster(`💳 Клиент сообщил об оплате\n${cur.name}, ${cur.phone}\n${cur.date} в ${cur.time}\nПредоплата: ${tg(cur.deposit)}. Проверьте поступление в Kaspi и подтвердите в кабинете.` + (SITE_URL ? `\n${SITE_URL}/#admin` : ''));
     }
     return send(res, 200, { booking: bookingPublic({ ...cur, pay_status: cur.pay_status === 'pending' ? 'claimed' : cur.pay_status }) });
+  }
+
+  const byToken = async () => {
+    const { token } = await readBody(req);
+    const b = db.prepare('SELECT * FROM bookings WHERE id=?').get(mm[1]);
+    if (!b || typeof token !== 'string' || token.length !== b.token.length || !crypto.timingSafeEqual(Buffer.from(token), Buffer.from(b.token))) return null;
+    return b;
+  };
+  if ((mm = /^\/api\/bookings\/([a-f0-9]{12})\/status$/.exec(p)) && m === 'POST') {
+    expireUnpaid();
+    const b = await byToken();
+    return b ? send(res, 200, { booking: bookingPublic(b) }) : send(res, 404, { error: 'Запись не найдена' });
+  }
+  if ((mm = /^\/api\/bookings\/([a-f0-9]{12})\/cancel$/.exec(p)) && m === 'POST') {
+    const b = await byToken();
+    if (!b) return send(res, 404, { error: 'Запись не найдена' });
+    if (b.status === 'booked') {
+      db.prepare(`UPDATE bookings SET status='cancelled', cancel_reason='client' WHERE id=?`).run(b.id);
+      notifyMaster(`❌ Клиент отменил запись\n${b.name}, ${b.phone}\n${b.date} в ${b.time}, ${b.service}` +
+        (b.deposit && b.pay_status !== 'pending' && b.pay_status !== 'none' ? `\nБыла предоплата ${tg(b.deposit)} — свяжитесь с клиентом.` : '') + adminLink());
+    }
+    return send(res, 200, { booking: bookingPublic({ ...b, status: b.status === 'booked' ? 'cancelled' : b.status }) });
   }
 
   // ----- кабинет мастера -----
@@ -270,6 +314,28 @@ async function api(req, res, url) {
       } catch { return send(res, 409, { error: 'Это время уже занято другой записью' }); }
       return send(res, 200, { ok: true });
     }
+    if (p === '/api/admin/bookings' && m === 'POST') { // мастер записывает клиента сам (звонок, директ)
+      const b = await readBody(req);
+      const name = clean(b.name, 60), phone = clean(b.phone, 30), key = phoneKey(phone), svc = s.services.find((x) => x.id === b.serviceId);
+      if (!name || key.length !== 10 || !svc || !isDate(b.date) || !isTime(b.time)) return send(res, 400, { error: 'Заполните имя, телефон, услугу и время' });
+      const c = clientInfo(key, s), total = Math.round(svc.price * (100 - c.tier.pct) / 100);
+      const row = { id: crypto.randomBytes(6).toString('hex'), token: crypto.randomBytes(16).toString('hex'), date: b.date, time: b.time,
+        service_id: svc.id, service: svc.name, price: svc.price, discount: c.tier.pct, total, deposit: 0, name, phone, phone_key: key,
+        comment: clean(b.comment, 300), status: 'booked', pay_status: 'none', expires_at: null, created_at: new Date().toISOString() };
+      try {
+        db.prepare(`INSERT INTO bookings (id,token,date,time,service_id,service,price,discount,total,deposit,name,phone,phone_key,comment,status,pay_status,expires_at,created_at)
+          VALUES (:id,:token,:date,:time,:service_id,:service,:price,:discount,:total,:deposit,:name,:phone,:phone_key,:comment,:status,:pay_status,:expires_at,:created_at)`).run(row);
+      } catch { return send(res, 409, { error: 'На это время уже есть запись' }); }
+      const day = db.prepare('SELECT times FROM days WHERE date=?').get(b.date);
+      const times = day ? JSON.parse(day.times) : [];
+      if (!times.includes(b.time)) putDay(b.date, [...times, b.time]);
+      return send(res, 201, { ok: true });
+    }
+    if (p === '/api/admin/export' && m === 'GET') {
+      const dump = { exportedAt: new Date().toISOString(), settings: s, days: db.prepare('SELECT * FROM days').all(),
+        bookings: db.prepare('SELECT * FROM bookings ORDER BY date, time').all().map(({ token, ...b }) => b) };
+      return send(res, 200, dump, { 'Content-Disposition': `attachment; filename="zapis-backup-${ymd(new Date())}.json"` });
+    }
     if (p === '/api/admin/test-notify' && m === 'POST') return send(res, 200, await notifyMaster('✅ Тестовое уведомление с сайта записи. Всё работает!'));
   }
   return send(res, 404, { error: 'Не найдено' });
@@ -279,6 +345,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
+  if (url.pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
   if (url.pathname.startsWith('/api/')) {
     try { await api(req, res, url); } catch (e) { console.error(e); if (!res.headersSent) send(res, 400, { error: 'Ошибка запроса' }); }
     return;
@@ -286,5 +353,9 @@ const server = http.createServer(async (req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'method' });
   serveStatic(res, url.pathname);
 });
-if (require.main === module) server.listen(PORT, () => console.log(`Сайт записи: http://localhost:${PORT}`));
-module.exports = { server, db, notifyMaster };
+if (require.main === module) {
+  server.listen(PORT, () => console.log(`Сайт записи: http://localhost:${PORT}`));
+  setInterval(housekeeping, 60e3).unref();
+  housekeeping();
+}
+module.exports = { server, db, notifyMaster, housekeeping };

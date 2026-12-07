@@ -6,6 +6,10 @@
 <title>Татьяна Першина — запись</title>
 <meta name="claude:search" content="Сайт nail-мастера Татьяны Першиной с онлайн-записью: объёмный первый экран с флаконом лака и парящими ногтями, услуги с ценами, запись в несколько шагов с анимированными переходами и оплата предоплаты через Kaspi. Есть программа для постоянных клиентов со скидками и кабинет мастера с календарём свободных окон, записями и клиентами.">
 <meta name="description" content="Онлайн-запись на маникюр и педикюр к мастеру Татьяне Першиной">
+<meta property="og:title" content="Татьяна Першина — маникюр и педикюр">
+<meta property="og:description" content="Запишитесь онлайн за минуту: свободное время, цены и бонусы для постоянных клиентов.">
+<meta property="og:image" content="/og.jpg"><meta property="og:type" content="website"><meta name="theme-color" content="#1d0612">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='22' y='4' width='20' height='22' rx='5' fill='%231d0612'/%3E%3Crect x='12' y='24' width='40' height='36' rx='10' fill='%23ff2e74'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -146,6 +150,8 @@ button.svc.on{border-color:var(--lac);box-shadow:0 0 0 2px var(--lac),0 22px 40p
 .ticket .card{max-width:520px;border-radius:26px;padding:28px;color:#fff;background:radial-gradient(120% 120% at 80% 0%,#6a1740,var(--wine));box-shadow:0 40px 70px -40px var(--lac);animation:flipIn 1s cubic-bezier(.2,.7,.2,1)}
 @keyframes flipIn{from{transform:rotateX(70deg) translateY(40px);opacity:0}}
 .ticket h3{font:italic 700 34px "Playfair Display",serif;margin-bottom:10px}
+.my{margin-top:22px;display:grid;gap:10px}
+.my .slot{background:var(--card);border-color:var(--lac)}
 .ticket a.btn{display:inline-flex;align-items:center;min-height:46px;padding:11px 18px;border-radius:14px;background:#fff;color:var(--wine);font-weight:800;text-decoration:none;margin-top:10px}
 
 /* ---- loyalty ---- */
@@ -207,6 +213,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <section class="band book" id="book"><div class="wrap">
   <h2 class="rv">Онлайн-запись</h2>
   <p class="note rv">Впервые у мастера — предоплата <b id="depPct">50</b>% через Kaspi. Постоянные клиенты платят на месте.</p>
+  <div id="myB"></div>
   <div class="wiz">
     <div class="prog" id="prog"><span data-s="1" class="on">1. Услуга</span><span data-s="2">2. Дата и время</span><span data-s="3">3. Ваши данные</span><span data-s="4">4. Готово</span></div>
     <div class="panel on" data-p="1"><h3>Что будем делать?</h3><div class="svcs" id="svcPick" style="margin-top:0"></div>
@@ -299,6 +306,10 @@ async function demoApi(m,p,b){D||=dLoad();await wait(120);const s=D.settings;let
     const row={id:Array.from({length:12},()=>'0123456789abcdef'[Math.random()*16|0]).join(''),date:b.date,time:b.time,service_id:svc.id,service:svc.name,price:svc.price,discount:c.tier.pct,total,deposit,name:b.name,phone:b.phone,phone_key:key,comment:b.comment||'',status:'booked',pay_status:deposit?'pending':'none',expires_at:deposit?new Date(Date.now()+30*6e4).toISOString():null,created_at:new Date().toISOString()};
     D.bookings.push(row);dSave();return{booking:{...row,payStatus:row.pay_status,expiresAt:row.expires_at},token:'demo',pay:deposit?{kaspiPhone:s.kaspiPhone,kaspiName:s.kaspiName,kaspiLink:s.kaspiLink,kaspiQr:s.kaspiQr}:null}}
   if(mm=/^\/api\/bookings\/(\w+)\/paid$/.exec(p)){dExpire();const r=D.bookings.find(x=>x.id===mm[1]);if(!r||r.status!=='booked')err(409,'Время на оплату истекло — запишитесь заново');if(r.pay_status==='pending'){r.pay_status='claimed';r.expires_at=null}dSave();return{booking:{...r,payStatus:r.pay_status}}}
+  if(mm=/^\/api\/bookings\/(\w+)\/status$/.exec(p)){dExpire();const r=D.bookings.find(x=>x.id===mm[1]);if(!r)err(404,'Запись не найдена');return{booking:{...r,payStatus:r.pay_status,expiresAt:r.expires_at}}}
+  if(mm=/^\/api\/bookings\/(\w+)\/cancel$/.exec(p)){const r=D.bookings.find(x=>x.id===mm[1]);if(!r)err(404,'Запись не найдена');if(r.status==='booked'){r.status='cancelled';r.cancel_reason='client'}dSave();return{booking:{...r,payStatus:r.pay_status}}}
+  if(p==='/api/admin/bookings'){const svc=s.services.find(x=>x.id===b.serviceId),key=phoneKey(b.phone);if(!b.name||key.length!==10||!svc)err(400,'Заполните имя, телефон и услугу');if(D.bookings.some(x=>x.status==='booked'&&x.date===b.date&&x.time===b.time))err(409,'На это время уже есть запись');
+    const c=dClient(key),total=Math.round(svc.price*(100-c.tier.pct)/100);D.bookings.push({id:Array.from({length:12},()=>'0123456789abcdef'[Math.random()*16|0]).join(''),date:b.date,time:b.time,service_id:svc.id,service:svc.name,price:svc.price,discount:c.tier.pct,total,deposit:0,name:b.name,phone:b.phone,phone_key:key,comment:'',status:'booked',pay_status:'none',expires_at:null,created_at:new Date().toISOString()});dSave();return{ok:true}}
   if(p==='/api/admin/login'||p==='/api/admin/logout')return{ok:true};
   if(p==='/api/admin/state'){dExpire();return{settings:s,days:D.days,bookings:D.bookings,notify:{whatsapp:false,telegram:false}}}
   if(p==='/api/admin/settings'){D.settings={...s,...b};dSave();return{settings:D.settings}}
@@ -377,8 +388,8 @@ function renderWizard(){const s=S.settings;if(!s)return;
   $('#dayLabel').textContent=W.date?nice(W.date):'Подсвечены дни, где есть свободное время.';
   $('#times').innerHTML=W.date?(S.free[W.date]||[]).map((x,i)=>`<button type="button" data-t="${esc(x)}" class="${W.time===x?'on':''}" style="animation-delay:${i*50}ms">${esc(x)}</button>`).join(''):(Object.keys(S.free).length?'':'<p class="note">Свободных окон пока нет — напишите мастеру.</p>');
   $('#to3').disabled=!(W.date&&W.time);renderSummary();tilt($('#svcPick'))}
-function quote(){const s=S.settings,svc=s.services.find(x=>x.id===W.svc);if(!svc)return null;const c=W.client,pct=c?c.tier.pct:0,total=Math.round(svc.price*(100-pct)/100),dep=c&&c.prepay&&s.deposit>0?Math.round(total*s.deposit/100):0;return{svc,c,pct,total,dep}}
-function renderSummary(){const q=quote(),c=W.client;
+function quote(){const s=S.settings;if(!s)return null;const svc=s.services.find(x=>x.id===W.svc);if(!svc)return null;const c=W.client,pct=c?c.tier.pct:0,total=Math.round(svc.price*(100-pct)/100),dep=c&&c.prepay&&s.deposit>0?Math.round(total*s.deposit/100):0;return{svc,c,pct,total,dep}}
+function renderSummary(){if(!S.settings)return;const q=quote(),c=W.client;
   $('#cStatus').innerHTML=c?`<div class="status">${c.visits?`С возвращением! <span class="tag ${c.tier.pct?'lac':'ok'}">${esc(c.tier.label)}</span><br>Визитов: ${c.visits}. Оплата на месте${c.tier.pct?`, ваша скидка <b>${c.tier.pct}%</b>`:''}.`:`Вы у нас впервые — добро пожаловать! <span class="tag warn">Новый клиент</span><br>Нужна предоплата <b>${S.settings.deposit}%</b> через Kaspi, остальное — на месте.`}</div>`:'';
   if(!q||!W.date||!W.time){$('#sum').innerHTML='<p class="note" style="margin:0">Выберите услугу и время.</p>';$('#bSubmit').disabled=true;return}
   $('#sum').innerHTML=`<div><span>${esc(q.svc.name)}</span><span class="price">${tg(q.svc.price)}</span></div><div><span>${esc(nice(W.date))}</span><span class="price">${esc(W.time)}</span></div>${q.pct?`<div><span>Скидка постоянного клиента</span><span class="price">−${q.pct}%</span></div>`:''}${c?(q.dep?`<div><span>Предоплата сейчас</span><span class="price">${tg(q.dep)}</span></div><div><span>Останется на месте</span><span class="price">${tg(q.total-q.dep)}</span></div>`:`<div><span>Оплата на месте</span><span class="price">${tg(q.total)}</span></div>`):`<div><span>Итого</span><span class="price">${tg(q.total)}</span></div>`}`;
@@ -394,6 +405,7 @@ let phT;async function checkClient(){const k=phoneKey($('#fPhone').value);if(k.l
 async function submit(e){e.preventDefault();if(!quote())return;$('#bSubmit').disabled=true;
   try{const r=await api('POST','/api/bookings',{serviceId:W.svc,date:W.date,time:W.time,name:$('#fName').value.trim(),phone:$('#fPhone').value.trim(),comment:$('#fCom').value.trim()});
     W.booking=r.booking;W.token=r.token;W.pay=r.pay;try{localStorage.setItem('tp-me',JSON.stringify({name:$('#fName').value.trim(),phone:$('#fPhone').value.trim()}))}catch(e){}
+    MY=[...MY.filter(x=>x.id!==r.booking.id),{id:r.booking.id,token:r.token,...r.booking}];saveMy();renderMy();
     if(r.pay){renderPay();go(4)}else{renderDone();go(5)}refreshFree()}
   catch(err){toast(err.message);if(err.status===409){await refreshFree();go(2)}else $('#bSubmit').disabled=false}}
 let tick;function renderPay(){const b=W.booking,p=W.pay||{};clearInterval(tick);
@@ -414,6 +426,17 @@ function renderDone(){const b=W.booking,s=S.settings,wa=waLink(s.whatsapp);clear
    ${wa?`<a class="btn" href="${wa}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Написать мастеру в WhatsApp</a>`:''}</div></div>
    <div class="navrow"><span></span><button id="again">Новая запись</button></div>`}
 
+/* ================= мои записи (отмена клиентом) ================= */
+let MY=[];try{MY=JSON.parse(localStorage.getItem('tp-my')||'[]')}catch(e){}
+const saveMy=()=>{try{localStorage.setItem('tp-my',JSON.stringify(MY.slice(-10)))}catch(e){}};
+function renderMy(){const up=MY.filter(b=>b.status==='booked'&&b.date>=today()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  $('#myB').innerHTML=up.length?`<div class="my"><b>Ваши записи</b>${up.map(b=>`<div class="slot"><span class="t">${esc(b.time)}</span><span class="who"><b>${esc(nice(b.date))}</b><br>${esc(b.service)}${b.payStatus==='pending'?' · <span class="tag warn">ждёт предоплату</span>':''}</span><span class="acts"><button data-cancel="${esc(b.id)}">Отменить запись</button></span></div>`).join('')}</div>`:''}
+async function syncMy(){const keep=[];for(const b of MY){if(b.date<today())continue;try{const r=await api('POST',`/api/bookings/${b.id}/status`,{token:b.token});keep.push({...b,...r.booking})}catch(e){if(e.status!==404)keep.push(b)}}MY=keep;saveMy();renderMy()}
+async function cancelMy(btn){const id=btn.dataset.cancel;if(!btn.dataset.sure){btn.dataset.sure=1;btn.textContent='Точно отменить?';btn.classList.add('pri');return}
+  const b=MY.find(x=>x.id===id);btn.disabled=true;
+  try{const r=await api('POST',`/api/bookings/${id}/cancel`,{token:b.token});Object.assign(b,r.booking);saveMy();renderMy();toast('Запись отменена, мастер получил уведомление');if(W.booking?.id===id){W.booking=null;go(1)}refreshFree()}
+  catch(e){toast(e.message);btn.disabled=false}}
+
 /* ================= events: site ================= */
 document.addEventListener('click',async e=>{const t=e.target.closest('button,[data-pick]');if(!t||t.closest('#admin'))return;
   if(t.dataset.pick){W.svc=t.dataset.pick;renderWizard();$('#book').scrollIntoView({behavior:RM?'auto':'smooth'});if(W.step===1)setTimeout(()=>go(2),RM?0:600);return}
@@ -422,8 +445,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.closest('#cGrid')&&t.dataset.d){W.date=t.dataset.d;W.time=null;renderWizard();return}
   if(t.closest('#times')&&t.dataset.t){W.time=t.dataset.t;renderWizard();return}
   if(t.id==='cPrev'||t.id==='cNext'){let[y,m]=W.ym;m+=t.id==='cNext'?1:-1;if(m<0){m=11;y--}if(m>11){m=0;y++}W.ym=[y,m];renderWizard();return}
+  if(t.dataset.cancel){cancelMy(t);return}
   if(t.id==='cpy'){try{await navigator.clipboard.writeText(W.pay.kaspiPhone);toast('Номер скопирован')}catch(err){toast('Не удалось скопировать')}return}
-  if(t.id==='paidBtn'){t.disabled=true;try{const r=await api('POST',`/api/bookings/${W.booking.id}/paid`,{token:W.token});W.booking={...W.booking,...r.booking};renderDone();go(5)}catch(err){toast(err.message);t.disabled=false;if(err.status===409){refreshFree();go(2)}}return}
+  if(t.id==='paidBtn'){t.disabled=true;try{const r=await api('POST',`/api/bookings/${W.booking.id}/paid`,{token:W.token});W.booking={...W.booking,...r.booking};const mb=MY.find(x=>x.id===W.booking.id);if(mb){Object.assign(mb,r.booking);saveMy();renderMy()}renderDone();go(5)}catch(err){toast(err.message);t.disabled=false;if(err.status===409){refreshFree();go(2)}}return}
   if(t.id==='again'){W.time=null;W.date=null;W.booking=null;refreshFree();go(1)}});
 document.addEventListener('keydown',e=>{const t=e.target.closest?.('[data-pick]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}});
 $('#fName').addEventListener('input',renderSummary);
@@ -456,7 +480,7 @@ function bookingRow(b){const s=STL[b.status]||STL.booked,p=PAYL[b.pay_status]||P
 function renderDay(){const k=A.day,cfgT=A.st.days[k]||[],bs=A.st.bookings.filter(b=>b.date===k&&b.status!=='cancelled');
   const times=[...new Set([...cfgT,...bs.map(b=>b.time)])].sort();
   $('#day').innerHTML=`<h3 style="font:italic 700 26px 'Playfair Display',serif">${esc(nice(k))}</h3><p class="note">${times.length?`Окон: ${times.length}, занято: ${bs.filter(b=>b.status==='booked').length}`:'Выходной — окон нет.'}</p>`+
-   times.map(t=>{const b=bs.find(x=>x.time===t);return b?bookingRow(b):`<div class="slot"><span class="t">${esc(t)}</span><span class="who"><span class="tag">Свободно</span></span><span class="acts"><button data-del="${esc(t)}">Убрать</button></span></div>`}).join('')+
+   times.map(t=>{const b=bs.find(x=>x.time===t);return b?bookingRow(b):`<div class="slot"><span class="t">${esc(t)}</span><span class="who"><span class="tag">Свободно</span></span><span class="acts"><button data-addb="${esc(t)}">Записать клиента</button><button data-del="${esc(t)}">Убрать</button></span></div>`}).join('')+
    `<form id="addT" class="row" style="margin-top:14px"><div><label for="newT">Добавить время</label><input id="newT" type="time" step="900" required></div><button class="pri">Добавить</button></form>
    <div class="row" style="margin-top:10px"><button id="tpl">Шаблон: ${esc(A.st.settings.template.join(', '))}</button><button id="off">Сделать выходным</button></div>`}
 function tabList(){const up=A.st.bookings.filter(b=>b.status==='booked'&&b.date>=today());let last='';
@@ -476,7 +500,8 @@ function tabSet(){const s=A.st.settings,n=A.st.notify,f=(id,l,v,t='text',x='')=>
   ${f('sTpl','Шаблон рабочего дня (время через запятую)',s.template.join(', '))}
   <h3 style="margin-top:26px">Услуги и цены</h3><div id="svcEd">${s.services.map(svcRow).join('')}</div>
   <p class="row"><button type="button" id="addSvc">+ Услуга</button><button class="pri">Сохранить</button></p></form>
-  <div class="box" style="margin-top:18px"><h3>Уведомления на телефон</h3><p>WhatsApp: <span class="tag ${n.whatsapp?'ok':'warn'}">${n.whatsapp?'подключён':'не подключён'}</span> &nbsp; Telegram: <span class="tag ${n.telegram?'ok':'warn'}">${n.telegram?'подключён':'не подключён'}</span></p><button id="testN">Отправить тестовое уведомление</button></div>`}
+  <div class="box" style="margin-top:18px"><h3>Уведомления на телефон</h3><p>WhatsApp: <span class="tag ${n.whatsapp?'ok':'warn'}">${n.whatsapp?'подключён':'не подключён'}</span> &nbsp; Telegram: <span class="tag ${n.telegram?'ok':'warn'}">${n.telegram?'подключён':'не подключён'}</span></p><button id="testN">Отправить тестовое уведомление</button></div>
+  ${DEMO?'':`<div class="box" style="margin-top:18px"><h3>Резервная копия</h3><p class="note">Скачайте все записи, клиентов и настройки одним файлом. Делайте это раз в неделю.</p><a class="pri" href="/api/admin/export" download>Скачать копию базы</a></div>`}`}
 function readSet(){const v=id=>$('#'+id).value;const s={master:v('sMaster'),title:v('sTitle'),city:v('sCity'),address:v('sAddr'),whatsapp:v('sWa'),instagram:v('sIg'),kaspiPhone:v('sKp'),kaspiName:v('sKn'),kaspiLink:v('sKl'),
   deposit:+v('sDep'),regularFrom:+v('sReg'),silverFrom:+v('sSf'),silverPct:+v('sSp'),goldFrom:+v('sGf'),goldPct:+v('sGp'),template:v('sTpl').split(/[,\s]+/).filter(t=>/^\d{1,2}:\d{2}$/.test(t)).map(t=>t.padStart(5,'0')).sort(),
   services:$$('#svcEd [data-i]').map(r=>({id:r.dataset.id,name:r.querySelector('[data-k=name]').value,price:+r.querySelector('[data-k=price]').value,dur:+r.querySelector('[data-k=dur]').value}))};
@@ -489,6 +514,9 @@ adm.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)
   else if(t.id==='logout'){await api('POST','/api/admin/logout');renderLogin()}
   else if(t.id==='aPrev'||t.id==='aNext'){let[y,m]=A.ym;m+=t.id==='aNext'?1:-1;if(m<0){m=11;y--}if(m>11){m=0;y++}A.ym=[y,m];tabCal()}
   else if(t.dataset.ad){A.day=t.dataset.ad;tabCal()}
+  else if(t.dataset.addb){const slot=t.closest('.slot');slot.innerHTML=`<form id="mb" data-time="${esc(t.dataset.addb)}" style="width:100%"><b>${esc(t.dataset.addb)} — записать клиента</b><div class="row"><div><label for="mbN">Имя</label><input id="mbN" required maxlength="60"></div><div><label for="mbP">Телефон</label><input id="mbP" type="tel" required placeholder="+7 7__ ___ __ __"></div></div>
+     <div class="row"><div><label for="mbS">Услуга</label><select id="mbS">${A.st.settings.services.map(x=>`<option value="${esc(x.id)}">${esc(x.name)} — ${tg(x.price)}</option>`).join('')}</select></div><button class="pri">Записать</button><button type="button" id="mbX">Отмена</button></div></form>`;$('#mbN').focus()}
+  else if(t.id==='mbX')renderDay();
   else if(t.dataset.del)await saveDay(k,(A.st.days[k]||[]).filter(x=>x!==t.dataset.del));
   else if(t.id==='tpl')await saveDay(k,[...(A.st.days[k]||[]),...A.st.settings.template]);
   else if(t.id==='off'){const keep=(A.st.days[k]||[]).filter(x=>taken(k,x));await saveDay(k,keep);if(keep.length)toast('Окна с записями оставлены — сначала отмените записи')}
@@ -502,6 +530,7 @@ adm.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)
   }catch(err){toast(err.message);if(err.status===401)renderLogin()}});
 adm.addEventListener('submit',async e=>{e.preventDefault();try{
   if(e.target.id==='lf'){await api('POST','/api/admin/login',{password:$('#pw').value});openAdmin()}
+  else if(e.target.id==='mb'){await api('POST','/api/admin/bookings',{date:A.day,time:e.target.dataset.time,name:$('#mbN').value.trim(),phone:$('#mbP').value.trim(),serviceId:$('#mbS').value});toast('Клиент записан');await reload()}
   else if(e.target.id==='addT'){const v=$('#newT').value;if(v)await saveDay(A.day,[...(A.st.days[A.day]||[]),v])}
   else if(e.target.id==='sf'){await api('PUT','/api/admin/settings',readSet());toast('Настройки сохранены');await reload()}
   }catch(err){toast(err.message)}});
@@ -510,7 +539,7 @@ adm.addEventListener('change',e=>{if(e.target.id!=='sQr')return;const f=e.target
 addEventListener('hashchange',()=>{if(location.hash==='#admin'||!adm.hidden)route()});
 
 /* ================= start ================= */
-buildScene('Татьяна Першина');route();loadPublic();
+buildScene('Татьяна Першина');route();loadPublic().then(syncMy);
 }
 </script>
 </body>

@@ -8,6 +8,7 @@ const path = require('node:path');
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nb-'));
 process.env.ADMIN_PASSWORD = 'test-pass';
+process.env.BOOKING_LIMIT = '1000';
 for (const k of ['WHATSAPP_PHONE', 'CALLMEBOT_APIKEY', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID']) delete process.env[k];
 const { server } = require('../server');
 
@@ -80,6 +81,36 @@ test('скидка со статуса «Постоянный+» считает�
   const r = await call('POST', '/api/bookings', { serviceId: 's2', date: DAY, time: '15:00', name: 'Айгерим', phone: '+77011112233' });
   assert.equal(r.body.booking.total, 8550);
   assert.equal(r.body.booking.discount, 5);
+});
+
+test('клиент отменяет свою запись по токену, время освобождается', async () => {
+  await call('PUT', `/api/admin/days/${DAY}`, { times: ['10:00', '12:00', '15:00', '18:00'] }, true);
+  const r = await call('POST', '/api/bookings', { serviceId: 's1', date: DAY, time: '18:00', name: 'Дана', phone: '+77055554433' });
+  assert.equal((await call('POST', `/api/bookings/${r.body.booking.id}/cancel`, { token: 'y'.repeat(32) })).status, 404);
+  const st = await call('POST', `/api/bookings/${r.body.booking.id}/status`, { token: r.body.token });
+  assert.equal(st.body.booking.status, 'booked');
+  const c = await call('POST', `/api/bookings/${r.body.booking.id}/cancel`, { token: r.body.token });
+  assert.equal(c.body.booking.status, 'cancelled');
+  assert.ok((await call('GET', '/api/public')).body.free[DAY].includes('18:00'));
+});
+
+test('неоплаченная бронь снимается по таймеру', async () => {
+  const { db, housekeeping } = require('../server');
+  const r = await call('POST', '/api/bookings', { serviceId: 's1', date: DAY, time: '18:00', name: 'Новая', phone: '+77060000001' });
+  assert.equal(r.body.booking.payStatus, 'pending');
+  db.prepare('UPDATE bookings SET expires_at=? WHERE id=?').run('2000-01-01T00:00:00.000Z', r.body.booking.id);
+  housekeeping();
+  assert.equal(db.prepare('SELECT status FROM bookings WHERE id=?').get(r.body.booking.id).status, 'cancelled');
+});
+
+test('мастер записывает клиента вручную и скачивает копию базы', async () => {
+  assert.equal((await call('POST', '/api/admin/bookings', { date: DAY, time: '19:30', name: 'По звонку', phone: '+77070000002', serviceId: 's1' })).status, 401);
+  assert.equal((await call('POST', '/api/admin/bookings', { date: DAY, time: '19:30', name: 'По звонку', phone: '+77070000002', serviceId: 's1' }, true)).status, 201);
+  assert.equal((await call('POST', '/api/admin/bookings', { date: DAY, time: '19:30', name: 'Дубль', phone: '+77070000003', serviceId: 's1' }, true)).status, 409);
+  const ex = await call('GET', '/api/admin/export', null, true);
+  assert.ok(ex.body.bookings.some((b) => b.name === 'По звонку'));
+  assert.ok(ex.body.bookings.every((b) => b.token === undefined));
+  assert.equal(await (await fetch(base + '/healthz')).text(), 'ok');
 });
 
 test('плохие данные отклоняются', async () => {
