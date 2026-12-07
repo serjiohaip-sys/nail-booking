@@ -83,7 +83,8 @@ function tursoStore(url, token) {
   }
   return { kind: 'turso', all: exec, run: async (sql, args) => { await exec(sql, args); } };
 }
-const db = process.env.TURSO_DATABASE_URL ? tursoStore(process.env.TURSO_DATABASE_URL, process.env.TURSO_AUTH_TOKEN || '') : localStore();
+const TURSO_URL = (process.env.TURSO_DATABASE_URL || '').trim(), TURSO_TOKEN = (process.env.TURSO_AUTH_TOKEN || '').trim().replace(/^Bearer\s+/i, '');
+const db = TURSO_URL ? tursoStore(TURSO_URL, TURSO_TOKEN) : localStore();
 const get = async (sql, args) => (await db.all(sql, args))[0];
 const isUnique = (e) => /UNIQUE|constraint/i.test(String(e && e.message));
 
@@ -389,6 +390,11 @@ if (require.main === module) {
     server.listen(PORT, () => console.log(`Сайт записи: http://localhost:${PORT} (база: ${db.kind})`));
     setInterval(housekeeping, 60e3).unref();
     housekeeping();
-  }, (e) => { console.error('Не удалось подключиться к базе:', e.message); process.exit(1); });
+  }, (e) => {
+    console.error('Не удалось подключиться к базе:', e.message);
+    if (/HTTP 401|HTTP 403/.test(e.message)) console.error('→ Проверьте TURSO_AUTH_TOKEN: токен неверный, просрочен или скопирован не полностью.');
+    if (/fetch failed|ENOTFOUND/.test(String(e.message) + String(e.cause))) console.error('→ Проверьте TURSO_DATABASE_URL: адрес вида libsql://имя-база.turso.io');
+    process.exit(1);
+  });
 }
 module.exports = { server, db, ready, notifyMaster, housekeeping };
