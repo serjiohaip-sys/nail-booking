@@ -104,6 +104,34 @@ test('неоплаченная бронь снимается по таймеру
   assert.equal((await db.all('SELECT status FROM bookings WHERE id=?', [r.body.booking.id]))[0].status, 'cancelled');
 });
 
+test('напоминание клиенту в WhatsApp за 5 часов до записи', async () => {
+  const { db, remindClients } = require('../server');
+  const sent = [];
+  const gw = require('node:http').createServer((req, res) => {
+    let b = ''; req.on('data', (c) => { b += c; });
+    req.on('end', () => { sent.push({ url: req.url, ...JSON.parse(b) }); res.end('{"idMessage":"1"}'); });
+  });
+  await new Promise((ok) => gw.listen(0, ok));
+  Object.assign(process.env, { GREENAPI_ID: '1101', GREENAPI_TOKEN: 'tok', GREENAPI_URL: 'http://127.0.0.1:' + gw.address().port });
+  const at = (h) => { const t = new Date(Date.now() + h * 36e5); return [`${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`, pad(t.getHours()) + ':' + pad(t.getMinutes())]; };
+  const ins = (id, [date, time], createdH, pay = 'none') => db.run(`INSERT INTO bookings (id,token,date,time,service,name,phone,phone_key,status,pay_status,created_at) VALUES (?,?,?,?,?,?,?,?,'booked',?,?)`,
+    [id, 't'.repeat(32), date, time, 'Маникюр', 'Сауле', '+7 701 999 88 77', '7019998877', pay, new Date(Date.now() - createdH * 36e5).toISOString()]);
+  await ins('a00000000001', at(3), 48);        // через 3 часа, записалась 2 дня назад → напомнить
+  await ins('a00000000002', at(9), 48);        // ещё рано
+  await ins('a00000000003', at(2), 0.5);       // записалась полчаса назад → не напоминаем
+  await ins('a00000000004', at(4), 48, 'pending'); // ждёт предоплату
+  await remindClients(); await remindClients();
+  gw.close();
+  for (const k of ['GREENAPI_ID', 'GREENAPI_TOKEN', 'GREENAPI_URL']) delete process.env[k];
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].url, '/waInstance1101/sendMessage/tok');
+  assert.equal(sent[0].chatId, '77019998877@c.us');
+  assert.match(sent[0].message, /Сауле.*Маникюр/);
+  const r = await db.all(`SELECT id, reminded_at FROM bookings WHERE id LIKE 'a0000000000%' ORDER BY id`);
+  assert.deepEqual(r.map((x) => !!x.reminded_at), [true, false, true, false]);
+  await db.run(`UPDATE bookings SET status='cancelled' WHERE id LIKE 'a0000000000%'`);
+});
+
 test('мастер записывает клиента вручную и скачивает копию базы', async () => {
   assert.equal((await call('POST', '/api/admin/bookings', { date: DAY, time: '19:30', name: 'По звонку', phone: '+77070000002', serviceId: 's1' })).status, 401);
   assert.equal((await call('POST', '/api/admin/bookings', { date: DAY, time: '19:30', name: 'По звонку', phone: '+77070000002', serviceId: 's1' }, true)).status, 201);

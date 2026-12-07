@@ -21,3 +21,7 @@ services:
         sync: false
       - key: CALLMEBOT_APIKEY
         sync: false
+      - key: GREENAPI_ID
+        sync: false
+      - key: GREENAPI_TOKEN
+        sync: false

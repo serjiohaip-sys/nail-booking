@@ -101,7 +101,11 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS by_phone ON bookings(phone_key)`,
   `CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`,
 ];
-const ready = (async () => { for (const s of SCHEMA) await db.run(s); })();
+const MIGRATIONS = [`ALTER TABLE bookings ADD COLUMN reminded_at TEXT`];
+const ready = (async () => {
+  for (const s of SCHEMA) await db.run(s);
+  for (const s of MIGRATIONS) await db.run(s).catch((e) => { if (!/duplicate column/i.test(e.message)) throw e; });
+})();
 if (!ADMIN_PASSWORD) console.warn('ВНИМАНИЕ: ADMIN_PASSWORD не задан — вход в кабинет мастера отключён.');
 
 const DEFAULTS = {
@@ -162,7 +166,47 @@ async function dailyDigest() {
   notifyMaster(`☀️ Записи на сегодня (${rows.length}):\n` + rows.map((b) => `${b.time} — ${b.name}, ${b.service}, ${b.phone}` +
     (b.pay_status === 'claimed' ? ' (проверьте предоплату)' : b.pay_status === 'paid' ? ' (предоплата получена)' : '')).join('\n') + adminLink());
 }
-async function housekeeping() { try { await ready; await expireUnpaid(); await dailyDigest(); } catch (e) { console.error('housekeeping', e); } }
+// Напоминание клиенту за REMIND_HOURS часов (5) до записи.
+// Если подключён Green API (GREENAPI_ID + GREENAPI_TOKEN) — сообщение уходит клиенту в WhatsApp автоматически.
+// Иначе мастеру приходит готовый текст со ссылкой wa.me: одно нажатие — и напоминание отправлено клиенту.
+const REMIND_HOURS = Number(process.env.REMIND_HOURS ?? 5);
+const waNumber = (phone) => '7' + phoneKey(phone);
+async function sendToClient(phone, text) {
+  const id = process.env.GREENAPI_ID, token = process.env.GREENAPI_TOKEN;
+  if (!id || !token) return false;
+  const base = (process.env.GREENAPI_URL || 'https://api.green-api.com').replace(/\/$/, '');
+  try {
+    const r = await fetch(`${base}/waInstance${id}/sendMessage/${token}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
+      body: JSON.stringify({ chatId: waNumber(phone) + '@c.us', message: text }),
+    });
+    if (!r.ok) console.error('Green API:', r.status, (await r.text()).slice(0, 200));
+    return r.ok;
+  } catch (e) { console.error('Green API:', e.message); return false; }
+}
+async function remindClients() {
+  if (!(REMIND_HOURS > 0)) return;
+  const now = Date.now(), st = await getSettings();
+  const rows = await db.all(`SELECT * FROM bookings WHERE status='booked' AND pay_status<>'pending' AND reminded_at IS NULL AND date>=? AND date<=?`,
+    [ymd(new Date(now - 864e5)), ymd(new Date(now + REMIND_HOURS * 36e5 + 864e5))]);
+  for (const b of rows) {
+    const start = new Date(`${b.date}T${b.time}:00`).getTime(), left = start - now;
+    if (left > REMIND_HOURS * 36e5) continue;
+    await db.run('UPDATE bookings SET reminded_at=? WHERE id=? AND reminded_at IS NULL', [new Date().toISOString(), b.id]);
+    // записался совсем недавно или время уже прошло — напоминать незачем
+    if (left <= 0 || start - new Date(b.created_at).getTime() < REMIND_HOURS * 36e5) continue;
+    const when = b.date === ymd(new Date(now)) ? 'сегодня' : b.date.split('-').reverse().join('.');
+    const text = `Здравствуйте, ${b.name}! Напоминаем о записи ${when} в ${b.time}: ${b.service}.` +
+      ` Мастер ${st.master}${st.address ? ', ' + st.address : ''}.` +
+      ` Если планы изменились, пожалуйста, напишите заранее. Ждём вас! 💅`;
+    if (await sendToClient(b.phone, text)) {
+      notifyMaster(`🔔 Клиенту отправлено напоминание: ${b.name}, ${b.time}`);
+    } else {
+      notifyMaster(`🔔 Напомните клиенту о записи (${b.time}, ${b.name}):\nhttps://wa.me/${waNumber(b.phone)}?text=${encodeURIComponent(text)}`);
+    }
+  }
+}
+async function housekeeping() { try { await ready; await expireUnpaid(); await dailyDigest(); await remindClients(); } catch (e) { console.error('housekeeping', e); } }
 async function freeSlots() {
   await expireUnpaid();
   const today = ymd(new Date()), hm = nowHM(), taken = new Set();
@@ -398,4 +442,4 @@ if (require.main === module) {
     process.exit(1);
   });
 }
-module.exports = { server, db, ready, notifyMaster, housekeeping };
+module.exports = { server, db, ready, notifyMaster, housekeeping, remindClients };
