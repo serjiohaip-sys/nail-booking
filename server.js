@@ -391,7 +391,8 @@ if (require.main === module) {
     setInterval(housekeeping, 60e3).unref();
     housekeeping();
   }, (e) => {
-    console.error('Не удалось подключиться к базе:', e.message);
+    console.error('Не удалось подключиться к базе:', e.message, e.cause ? '(' + (e.cause.code || e.cause.message) + ')' : '');
+    if (TURSO_URL) { let h = '?'; try { h = new URL(TURSO_URL.replace(/^libsql:/, 'https:')).host; } catch {} console.error('Адрес базы из TURSO_DATABASE_URL:', h); }
     if (/HTTP 401|HTTP 403/.test(e.message)) console.error('→ Проверьте TURSO_AUTH_TOKEN: токен неверный, просрочен или скопирован не полностью.');
     if (/fetch failed|ENOTFOUND/.test(String(e.message) + String(e.cause))) console.error('→ Проверьте TURSO_DATABASE_URL: адрес вида libsql://имя-база.turso.io');
     process.exit(1);
