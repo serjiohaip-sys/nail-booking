@@ -9,8 +9,9 @@ const path = require('node:path');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nb-'));
 process.env.ADMIN_PASSWORD = 'test-pass';
 process.env.BOOKING_LIMIT = '1000';
+if (!process.env.NB_TEST_TURSO) delete process.env.TURSO_DATABASE_URL;
 for (const k of ['WHATSAPP_PHONE', 'CALLMEBOT_APIKEY', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID']) delete process.env[k];
-const { server } = require('../server');
+const { server, ready } = require('../server');
 
 let base, cookie = '';
 const call = async (method, p, body, auth) => {
@@ -21,7 +22,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const d = new Date(Date.now() + 3 * 864e5);
 const DAY = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-test.before(() => new Promise((ok) => server.listen(0, () => { base = 'http://127.0.0.1:' + server.address().port; ok(); })));
+test.before(async () => { await ready; }); test.before(() => new Promise((ok) => server.listen(0, () => { base = 'http://127.0.0.1:' + server.address().port; ok(); })));
 test.after(() => server.close());
 
 test('кабинет закрыт без пароля и открывается с паролем', async () => {
@@ -98,9 +99,9 @@ test('неоплаченная бронь снимается по таймеру
   const { db, housekeeping } = require('../server');
   const r = await call('POST', '/api/bookings', { serviceId: 's1', date: DAY, time: '18:00', name: 'Новая', phone: '+77060000001' });
   assert.equal(r.body.booking.payStatus, 'pending');
-  db.prepare('UPDATE bookings SET expires_at=? WHERE id=?').run('2000-01-01T00:00:00.000Z', r.body.booking.id);
-  housekeeping();
-  assert.equal(db.prepare('SELECT status FROM bookings WHERE id=?').get(r.body.booking.id).status, 'cancelled');
+  await db.run('UPDATE bookings SET expires_at=? WHERE id=?', ['2000-01-01T00:00:00.000Z', r.body.booking.id]);
+  await housekeeping();
+  assert.equal((await db.all('SELECT status FROM bookings WHERE id=?', [r.body.booking.id]))[0].status, 'cancelled');
 });
 
 test('мастер записывает клиента вручную и скачивает копию базы', async () => {

@@ -1,0 +1,23 @@
+# Бесплатный запуск на Render: New → Blueprint → выберите этот репозиторий.
+# База живёт в Turso (на бесплатном Render нет постоянного диска).
+services:
+  - type: web
+    name: nail-booking
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: TZ
+        value: Asia/Almaty
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: SITE_URL
+        sync: false
+      - key: WHATSAPP_PHONE
+        sync: false
+      - key: CALLMEBOT_APIKEY
+        sync: false

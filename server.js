@@ -1,10 +1,10 @@
 // Сайт записи к nail-мастеру: API + статика + уведомления. Без внешних зависимостей (Node >= 22.5).
+// База: облачная Turso (если заданы TURSO_DATABASE_URL и TURSO_AUTH_TOKEN) или локальный файл SQLite.
 'use strict';
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { DatabaseSync } = require('node:sqlite');
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -40,23 +40,68 @@ async function notifyMaster(text) {
   return out;
 }
 
-// ---------- база ----------
+// ---------- база: единый асинхронный интерфейс all/get/run ----------
+function localStore() {
+  const { DatabaseSync } = require('node:sqlite');
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const d = new DatabaseSync(path.join(DATA_DIR, 'booking.sqlite'));
+  d.exec('PRAGMA journal_mode=WAL');
+  return {
+    kind: 'sqlite',
+    all: async (sql, args = []) => d.prepare(sql).all(...args),
+    run: async (sql, args = []) => { d.prepare(sql).run(...args); },
+  };
+}
+function tursoStore(url, token) {
+  const base = url.replace(/^libsql:\/\//, 'https://').replace(/\/$/, '');
+  const enc = (v) => v === null || v === undefined ? { type: 'null' }
+    : typeof v === 'number' ? (Number.isInteger(v) ? { type: 'integer', value: String(v) } : { type: 'float', value: v })
+    : { type: 'text', value: String(v) };
+  const dec = (v) => v.type === 'null' ? null : v.type === 'integer' ? Number(v.value) : v.value;
+  async function exec(sql, args = []) {
+    let lastErr;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const r = await fetch(base + '/v2/pipeline', {
+          method: 'POST', signal: AbortSignal.timeout(10000),
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requests: [{ type: 'execute', stmt: { sql, args: args.map(enc) } }, { type: 'close' }] }),
+        });
+        if (r.status >= 500) throw Object.assign(new Error('Turso HTTP ' + r.status), { retry: true });
+        if (!r.ok) throw new Error('Turso HTTP ' + r.status + ': ' + (await r.text()).slice(0, 200));
+        const res = (await r.json()).results[0];
+        if (res.type === 'error') throw new Error(res.error.message); // ошибки SQL не повторяем
+        const { cols, rows } = res.response.result;
+        return rows.map((row) => Object.fromEntries(row.map((v, i) => [cols[i].name, dec(v)])));
+      } catch (e) {
+        lastErr = e;
+        if (!(e.retry || e.name === 'TimeoutError' || e.name === 'TypeError')) throw e;
+        await new Promise((ok) => setTimeout(ok, 300 * (attempt + 1)));
+      }
+    }
+    throw lastErr;
+  }
+  return { kind: 'turso', all: exec, run: async (sql, args) => { await exec(sql, args); } };
+}
+const db = process.env.TURSO_DATABASE_URL ? tursoStore(process.env.TURSO_DATABASE_URL, process.env.TURSO_AUTH_TOKEN || '') : localStore();
+const get = async (sql, args) => (await db.all(sql, args))[0];
+const isUnique = (e) => /UNIQUE|constraint/i.test(String(e && e.message));
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id=1), json TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS days (date TEXT PRIMARY KEY, times TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS bookings (
+    id TEXT PRIMARY KEY, token TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL,
+    service_id TEXT, service TEXT, price INTEGER, discount INTEGER, total INTEGER, deposit INTEGER,
+    name TEXT NOT NULL, phone TEXT NOT NULL, phone_key TEXT NOT NULL, comment TEXT,
+    status TEXT NOT NULL DEFAULT 'booked', pay_status TEXT NOT NULL DEFAULT 'none',
+    expires_at TEXT, created_at TEXT NOT NULL, cancel_reason TEXT)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS slot_taken ON bookings(date, time) WHERE status = 'booked'`,
+  `CREATE INDEX IF NOT EXISTS by_phone ON bookings(phone_key)`,
+  `CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`,
+];
+const ready = (async () => { for (const s of SCHEMA) await db.run(s); })();
 if (!ADMIN_PASSWORD) console.warn('ВНИМАНИЕ: ADMIN_PASSWORD не задан — вход в кабинет мастера отключён.');
-fs.mkdirSync(DATA_DIR, { recursive: true });
-const db = new DatabaseSync(path.join(DATA_DIR, 'booking.sqlite'));
-db.exec(`
-PRAGMA journal_mode=WAL;
-CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id=1), json TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS days (date TEXT PRIMARY KEY, times TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS bookings (
-  id TEXT PRIMARY KEY, token TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL,
-  service_id TEXT, service TEXT, price INTEGER, discount INTEGER, total INTEGER, deposit INTEGER,
-  name TEXT NOT NULL, phone TEXT NOT NULL, phone_key TEXT NOT NULL, comment TEXT,
-  status TEXT NOT NULL DEFAULT 'booked', pay_status TEXT NOT NULL DEFAULT 'none',
-  expires_at TEXT, created_at TEXT NOT NULL, cancel_reason TEXT);
-CREATE UNIQUE INDEX IF NOT EXISTS slot_taken ON bookings(date, time) WHERE status = 'booked';
-CREATE INDEX IF NOT EXISTS by_phone ON bookings(phone_key);
-`);
 
 const DEFAULTS = {
   master: 'Татьяна Першина', title: 'Маникюр и педикюр', city: '', address: '', instagram: '', whatsapp: '',
@@ -71,11 +116,11 @@ const DEFAULTS = {
     { id: 's5', name: 'Снятие и уход', price: 3000, dur: 40 },
   ],
 };
-const getSettings = () => {
-  const r = db.prepare('SELECT json FROM settings WHERE id=1').get();
+const getSettings = async () => {
+  const r = await get('SELECT json FROM settings WHERE id=1');
   return { ...DEFAULTS, ...(r ? JSON.parse(r.json) : {}) };
 };
-const saveSettings = (s) => db.prepare('INSERT INTO settings(id,json) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json').run(JSON.stringify(s));
+const saveSettings = (s) => db.run('INSERT INTO settings(id,json) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json', [JSON.stringify(s)]);
 
 // ---------- helpers ----------
 const pad = (n) => String(n).padStart(2, '0');
@@ -86,49 +131,50 @@ const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 const isTime = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const tg = (n) => Math.round(n).toLocaleString('ru-RU') + ' ₸';
-const putDay = (date, times) => {
-  const t = [...new Set((times || []).filter(isTime))].sort();
-  if (t.length) db.prepare('INSERT INTO days(date,times) VALUES(?,?) ON CONFLICT(date) DO UPDATE SET times=excluded.times').run(date, JSON.stringify(t));
-  else db.prepare('DELETE FROM days WHERE date=?').run(date);
-};
-
-db.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`);
-const metaGet = (k) => db.prepare('SELECT v FROM meta WHERE k=?').get(k)?.v;
-const metaSet = (k, v) => db.prepare('INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, v);
 const adminLink = () => (SITE_URL ? `\n${SITE_URL}/#admin` : '');
+async function putDay(date, times) {
+  const t = [...new Set((times || []).filter(isTime))].sort();
+  if (t.length) await db.run('INSERT INTO days(date,times) VALUES(?,?) ON CONFLICT(date) DO UPDATE SET times=excluded.times', [date, JSON.stringify(t)]);
+  else await db.run('DELETE FROM days WHERE date=?', [date]);
+}
+const metaGet = async (k) => (await get('SELECT v FROM meta WHERE k=?', [k]))?.v;
+const metaSet = (k, v) => db.run('INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', [k, v]);
+const COLS = ['id', 'token', 'date', 'time', 'service_id', 'service', 'price', 'discount', 'total', 'deposit', 'name', 'phone', 'phone_key', 'comment', 'status', 'pay_status', 'expires_at', 'created_at'];
+const insertBooking = (row) => db.run(`INSERT INTO bookings (${COLS.join(',')}) VALUES (${COLS.map(() => '?').join(',')})`, COLS.map((c) => row[c] ?? null));
+const bookingById = (id) => get('SELECT * FROM bookings WHERE id=?', [id]);
 
-function expireUnpaid() {
-  const rows = db.prepare(`SELECT * FROM bookings WHERE status='booked' AND pay_status='pending' AND expires_at < ?`).all(new Date().toISOString());
+async function expireUnpaid() {
+  const rows = await db.all(`SELECT * FROM bookings WHERE status='booked' AND pay_status='pending' AND expires_at < ?`, [new Date().toISOString()]);
   for (const b of rows) {
-    db.prepare(`UPDATE bookings SET status='cancelled', cancel_reason='unpaid' WHERE id=?`).run(b.id);
+    await db.run(`UPDATE bookings SET status='cancelled', cancel_reason='unpaid' WHERE id=? AND status='booked'`, [b.id]);
     notifyMaster(`⌛ Предоплата не поступила — время освобождено\n${b.name}, ${b.phone}\n${b.date} в ${b.time}, ${b.service}`);
   }
 }
 // Каждую минуту: снимаем неоплаченные брони и раз в день присылаем мастеру сводку на сегодня.
 const DIGEST_HOUR = Number(process.env.DIGEST_HOUR ?? 9);
-function dailyDigest() {
+async function dailyDigest() {
   const now = new Date(), day = ymd(now);
-  if (DIGEST_HOUR < 0 || now.getHours() < DIGEST_HOUR || metaGet('digest') === day) return;
-  metaSet('digest', day);
-  const rows = db.prepare(`SELECT * FROM bookings WHERE status='booked' AND date=? ORDER BY time`).all(day);
+  if (DIGEST_HOUR < 0 || now.getHours() < DIGEST_HOUR || (await metaGet('digest')) === day) return;
+  await metaSet('digest', day);
+  const rows = await db.all(`SELECT * FROM bookings WHERE status='booked' AND date=? ORDER BY time`, [day]);
   if (!rows.length) return;
   notifyMaster(`☀️ Записи на сегодня (${rows.length}):\n` + rows.map((b) => `${b.time} — ${b.name}, ${b.service}, ${b.phone}` +
     (b.pay_status === 'claimed' ? ' (проверьте предоплату)' : b.pay_status === 'paid' ? ' (предоплата получена)' : '')).join('\n') + adminLink());
 }
-function housekeeping() { try { expireUnpaid(); dailyDigest(); } catch (e) { console.error('housekeeping', e); } }
-function freeSlots() {
-  expireUnpaid();
+async function housekeeping() { try { await ready; await expireUnpaid(); await dailyDigest(); } catch (e) { console.error('housekeeping', e); } }
+async function freeSlots() {
+  await expireUnpaid();
   const today = ymd(new Date()), hm = nowHM(), taken = new Set();
-  for (const r of db.prepare(`SELECT date,time FROM bookings WHERE status='booked' AND date>=?`).all(today)) taken.add(r.date + ' ' + r.time);
+  for (const r of await db.all(`SELECT date,time FROM bookings WHERE status='booked' AND date>=?`, [today])) taken.add(r.date + ' ' + r.time);
   const out = {};
-  for (const r of db.prepare('SELECT date,times FROM days WHERE date>=? ORDER BY date').all(today)) {
+  for (const r of await db.all('SELECT date,times FROM days WHERE date>=? ORDER BY date', [today])) {
     const t = JSON.parse(r.times).filter((x) => !taken.has(r.date + ' ' + x) && (r.date > today || x > hm));
     if (t.length) out[r.date] = t;
   }
   return out;
 }
-function clientInfo(key, s) {
-  const r = db.prepare(`SELECT SUM(status='done') AS visits FROM bookings WHERE phone_key=?`).get(key) || {};
+async function clientInfo(key, s) {
+  const r = (await get(`SELECT SUM(status='done') AS visits FROM bookings WHERE phone_key=?`, [key])) || {};
   const visits = Number(r.visits || 0);
   let tier = { code: 'new', label: 'Новый клиент', pct: 0 };
   if (visits >= s.goldFrom) tier = { code: 'gold', label: 'VIP-клиент', pct: s.goldPct };
@@ -140,6 +186,7 @@ const publicSettings = ({ kaspiQr, ...rest }) => rest; // QR и реквизит
 const payInfo = (s) => ({ kaspiPhone: s.kaspiPhone, kaspiName: s.kaspiName, kaspiLink: s.kaspiLink, kaspiQr: s.kaspiQr });
 const bookingPublic = (b) => ({ id: b.id, date: b.date, time: b.time, service: b.service, total: b.total, deposit: b.deposit,
   discount: b.discount, status: b.status, payStatus: b.pay_status, expiresAt: b.expires_at, name: b.name });
+const tokenOk = (b, token) => !!b && typeof token === 'string' && token.length === b.token.length && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(b.token));
 
 // ---------- сессия мастера ----------
 const sign = (v) => crypto.createHmac('sha256', SECRET).update(v).digest('hex');
@@ -191,16 +238,17 @@ function serveStatic(res, pathname) {
 }
 
 async function api(req, res, url) {
-  const p = url.pathname, m = req.method, s = getSettings();
+  await ready;
+  const p = url.pathname, m = req.method, s = await getSettings();
   let mm;
 
-  if (p === '/api/public' && m === 'GET') return send(res, 200, { settings: publicSettings(s), free: freeSlots() });
+  if (p === '/api/public' && m === 'GET') return send(res, 200, { settings: publicSettings(s), free: await freeSlots() });
 
   if (p === '/api/client' && m === 'POST') {
     if (limited(req, 'c', 60, 6e5)) return send(res, 429, { error: 'Слишком много запросов, попробуйте позже' });
     const key = phoneKey((await readBody(req)).phone);
     if (key.length !== 10) return send(res, 400, { error: 'Неверный телефон' });
-    const c = clientInfo(key, s);
+    const c = await clientInfo(key, s);
     return send(res, 200, { visits: c.visits, tier: c.tier, prepay: c.prepay });
   }
 
@@ -210,54 +258,37 @@ async function api(req, res, url) {
     const name = clean(b.name, 60), phone = clean(b.phone, 30), key = phoneKey(phone), comment = clean(b.comment, 300);
     const svc = s.services.find((x) => x.id === b.serviceId);
     if (!name || key.length !== 10 || !svc || !isDate(b.date) || !isTime(b.time)) return send(res, 400, { error: 'Проверьте данные записи' });
-    if (!(freeSlots()[b.date] || []).includes(b.time)) return send(res, 409, { error: 'Это время уже заняли — выберите другое' });
-    const c = clientInfo(key, s);
+    if (!((await freeSlots())[b.date] || []).includes(b.time)) return send(res, 409, { error: 'Это время уже заняли — выберите другое' });
+    const c = await clientInfo(key, s);
     const total = Math.round(svc.price * (100 - c.tier.pct) / 100);
     const deposit = c.prepay && s.deposit > 0 ? Math.round(total * s.deposit / 100) : 0;
     const row = { id: crypto.randomBytes(6).toString('hex'), token: crypto.randomBytes(16).toString('hex'), date: b.date, time: b.time,
       service_id: svc.id, service: svc.name, price: svc.price, discount: c.tier.pct, total, deposit, name, phone, phone_key: key, comment,
       status: 'booked', pay_status: deposit ? 'pending' : 'none',
       expires_at: deposit ? new Date(Date.now() + PAY_WINDOW_MIN * 6e4).toISOString() : null, created_at: new Date().toISOString() };
-    try {
-      db.prepare(`INSERT INTO bookings (id,token,date,time,service_id,service,price,discount,total,deposit,name,phone,phone_key,comment,status,pay_status,expires_at,created_at)
-        VALUES (:id,:token,:date,:time,:service_id,:service,:price,:discount,:total,:deposit,:name,:phone,:phone_key,:comment,:status,:pay_status,:expires_at,:created_at)`).run(row);
-    } catch { return send(res, 409, { error: 'Это время уже заняли — выберите другое' }); }
+    try { await insertBooking(row); } catch (e) { if (isUnique(e)) return send(res, 409, { error: 'Это время уже заняли — выберите другое' }); throw e; }
     notifyMaster(`💅 Новая запись\n${name}, ${phone}\n${svc.name}\n${b.date} в ${b.time}\nСумма: ${tg(total)}${c.tier.pct ? ` (скидка ${c.tier.pct}%)` : ''}\n` +
       (deposit ? `Новый клиент — ждём предоплату ${tg(deposit)} (${PAY_WINDOW_MIN} мин)` : `${c.tier.label}, визитов: ${c.visits}. Оплата на месте`) +
-      (comment ? `\nКомментарий: ${comment}` : '') + (SITE_URL ? `\n${SITE_URL}/#admin` : ''));
+      (comment ? `\nКомментарий: ${comment}` : '') + adminLink());
     return send(res, 201, { booking: bookingPublic(row), token: row.token, pay: deposit ? payInfo(s) : null });
   }
 
-  if ((mm = /^\/api\/bookings\/([a-f0-9]{12})\/paid$/.exec(p)) && m === 'POST') {
+  if ((mm = /^\/api\/bookings\/([a-f0-9]{12})\/(paid|status|cancel)$/.exec(p)) && m === 'POST') {
     const { token } = await readBody(req);
-    const b = db.prepare('SELECT * FROM bookings WHERE id=?').get(mm[1]);
-    if (!b || typeof token !== 'string' || token.length !== b.token.length || !crypto.timingSafeEqual(Buffer.from(token), Buffer.from(b.token))) return send(res, 404, { error: 'Запись не найдена' });
-    expireUnpaid();
-    const cur = db.prepare('SELECT * FROM bookings WHERE id=?').get(b.id);
-    if (cur.status !== 'booked') return send(res, 409, { error: 'Время на оплату истекло — запишитесь заново' });
-    if (cur.pay_status === 'pending') {
-      db.prepare(`UPDATE bookings SET pay_status='claimed', expires_at=NULL WHERE id=?`).run(cur.id);
-      notifyMaster(`💳 Клиент сообщил об оплате\n${cur.name}, ${cur.phone}\n${cur.date} в ${cur.time}\nПредоплата: ${tg(cur.deposit)}. Проверьте поступление в Kaspi и подтвердите в кабинете.` + (SITE_URL ? `\n${SITE_URL}/#admin` : ''));
+    if (!tokenOk(await bookingById(mm[1]), token)) return send(res, 404, { error: 'Запись не найдена' });
+    await expireUnpaid();
+    const b = await bookingById(mm[1]);
+    if (mm[2] === 'status') return send(res, 200, { booking: bookingPublic(b) });
+    if (mm[2] === 'paid') {
+      if (b.status !== 'booked') return send(res, 409, { error: 'Время на оплату истекло — запишитесь заново' });
+      if (b.pay_status === 'pending') {
+        await db.run(`UPDATE bookings SET pay_status='claimed', expires_at=NULL WHERE id=?`, [b.id]);
+        notifyMaster(`💳 Клиент сообщил об оплате\n${b.name}, ${b.phone}\n${b.date} в ${b.time}\nПредоплата: ${tg(b.deposit)}. Проверьте поступление в Kaspi и подтвердите в кабинете.` + adminLink());
+      }
+      return send(res, 200, { booking: bookingPublic({ ...b, pay_status: b.pay_status === 'pending' ? 'claimed' : b.pay_status }) });
     }
-    return send(res, 200, { booking: bookingPublic({ ...cur, pay_status: cur.pay_status === 'pending' ? 'claimed' : cur.pay_status }) });
-  }
-
-  const byToken = async () => {
-    const { token } = await readBody(req);
-    const b = db.prepare('SELECT * FROM bookings WHERE id=?').get(mm[1]);
-    if (!b || typeof token !== 'string' || token.length !== b.token.length || !crypto.timingSafeEqual(Buffer.from(token), Buffer.from(b.token))) return null;
-    return b;
-  };
-  if ((mm = /^\/api\/bookings\/([a-f0-9]{12})\/status$/.exec(p)) && m === 'POST') {
-    expireUnpaid();
-    const b = await byToken();
-    return b ? send(res, 200, { booking: bookingPublic(b) }) : send(res, 404, { error: 'Запись не найдена' });
-  }
-  if ((mm = /^\/api\/bookings\/([a-f0-9]{12})\/cancel$/.exec(p)) && m === 'POST') {
-    const b = await byToken();
-    if (!b) return send(res, 404, { error: 'Запись не найдена' });
-    if (b.status === 'booked') {
-      db.prepare(`UPDATE bookings SET status='cancelled', cancel_reason='client' WHERE id=?`).run(b.id);
+    if (b.status === 'booked') { // cancel
+      await db.run(`UPDATE bookings SET status='cancelled', cancel_reason='client' WHERE id=?`, [b.id]);
       notifyMaster(`❌ Клиент отменил запись\n${b.name}, ${b.phone}\n${b.date} в ${b.time}, ${b.service}` +
         (b.deposit && b.pay_status !== 'pending' && b.pay_status !== 'none' ? `\nБыла предоплата ${tg(b.deposit)} — свяжитесь с клиентом.` : '') + adminLink());
     }
@@ -275,11 +306,11 @@ async function api(req, res, url) {
   if (p.startsWith('/api/admin/')) {
     if (!isAdmin(req)) return send(res, 401, { error: 'Нужен вход' });
     if (p === '/api/admin/state' && m === 'GET') {
-      expireUnpaid();
+      await expireUnpaid();
       const days = {};
-      for (const r of db.prepare('SELECT date,times FROM days').all()) days[r.date] = JSON.parse(r.times);
-      const bookings = db.prepare('SELECT * FROM bookings ORDER BY date, time').all().map(({ token, ...b }) => b);
-      return send(res, 200, { settings: s, days, bookings, notify: channels() });
+      for (const r of await db.all('SELECT date,times FROM days')) days[r.date] = JSON.parse(r.times);
+      const bookings = (await db.all('SELECT * FROM bookings ORDER BY date, time')).map(({ token, ...b }) => b);
+      return send(res, 200, { settings: s, days, bookings, notify: channels(), storage: db.kind });
     }
     if (p === '/api/admin/settings' && m === 'PUT') {
       const b = await readBody(req), n = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v) || 0)));
@@ -295,45 +326,42 @@ async function api(req, res, url) {
         services: (Array.isArray(b.services) ? b.services : []).slice(0, 40).map((x, i) => ({
           id: clean(x.id, 20) || 's' + Date.now().toString(36) + i, name: clean(x.name, 80) || 'Услуга', price: n(x.price, 0, 1e7), dur: n(x.dur, 5, 600) })),
       };
-      saveSettings(next);
+      await saveSettings(next);
       return send(res, 200, { settings: next });
     }
-    if ((mm = /^\/api\/admin\/days\/(\d{4}-\d{2}-\d{2})$/.exec(p)) && m === 'PUT') { putDay(mm[1], (await readBody(req)).times); return send(res, 200, { ok: true }); }
+    if ((mm = /^\/api\/admin\/days\/(\d{4}-\d{2}-\d{2})$/.exec(p)) && m === 'PUT') { await putDay(mm[1], (await readBody(req)).times); return send(res, 200, { ok: true }); }
     if (p === '/api/admin/days' && m === 'PUT') {
-      for (const [date, t] of Object.entries((await readBody(req)).days || {})) if (isDate(date)) putDay(date, t);
+      for (const [date, t] of Object.entries((await readBody(req)).days || {})) if (isDate(date)) await putDay(date, t);
       return send(res, 200, { ok: true });
     }
     if ((mm = /^\/api\/admin\/bookings\/([a-f0-9]{12})$/.exec(p)) && m === 'PATCH') {
-      const b = await readBody(req), cur = db.prepare('SELECT * FROM bookings WHERE id=?').get(mm[1]);
+      const b = await readBody(req), cur = await bookingById(mm[1]);
       if (!cur) return send(res, 404, { error: 'Нет такой записи' });
       const status = ['booked', 'done', 'noshow', 'cancelled'].includes(b.status) ? b.status : cur.status;
       const pay = ['none', 'pending', 'claimed', 'paid'].includes(b.payStatus) ? b.payStatus : cur.pay_status;
       try {
-        db.prepare(`UPDATE bookings SET status=?, pay_status=?, expires_at=CASE WHEN ?='pending' THEN expires_at ELSE NULL END,
-          cancel_reason=CASE WHEN ?='cancelled' THEN COALESCE(cancel_reason,'master') ELSE NULL END WHERE id=?`).run(status, pay, pay, status, cur.id);
-      } catch { return send(res, 409, { error: 'Это время уже занято другой записью' }); }
+        await db.run(`UPDATE bookings SET status=?, pay_status=?, expires_at=CASE WHEN ?='pending' THEN expires_at ELSE NULL END,
+          cancel_reason=CASE WHEN ?='cancelled' THEN COALESCE(cancel_reason,'master') ELSE NULL END WHERE id=?`, [status, pay, pay, status, cur.id]);
+      } catch (e) { if (isUnique(e)) return send(res, 409, { error: 'Это время уже занято другой записью' }); throw e; }
       return send(res, 200, { ok: true });
     }
     if (p === '/api/admin/bookings' && m === 'POST') { // мастер записывает клиента сам (звонок, директ)
       const b = await readBody(req);
       const name = clean(b.name, 60), phone = clean(b.phone, 30), key = phoneKey(phone), svc = s.services.find((x) => x.id === b.serviceId);
       if (!name || key.length !== 10 || !svc || !isDate(b.date) || !isTime(b.time)) return send(res, 400, { error: 'Заполните имя, телефон, услугу и время' });
-      const c = clientInfo(key, s), total = Math.round(svc.price * (100 - c.tier.pct) / 100);
+      const c = await clientInfo(key, s), total = Math.round(svc.price * (100 - c.tier.pct) / 100);
       const row = { id: crypto.randomBytes(6).toString('hex'), token: crypto.randomBytes(16).toString('hex'), date: b.date, time: b.time,
         service_id: svc.id, service: svc.name, price: svc.price, discount: c.tier.pct, total, deposit: 0, name, phone, phone_key: key,
         comment: clean(b.comment, 300), status: 'booked', pay_status: 'none', expires_at: null, created_at: new Date().toISOString() };
-      try {
-        db.prepare(`INSERT INTO bookings (id,token,date,time,service_id,service,price,discount,total,deposit,name,phone,phone_key,comment,status,pay_status,expires_at,created_at)
-          VALUES (:id,:token,:date,:time,:service_id,:service,:price,:discount,:total,:deposit,:name,:phone,:phone_key,:comment,:status,:pay_status,:expires_at,:created_at)`).run(row);
-      } catch { return send(res, 409, { error: 'На это время уже есть запись' }); }
-      const day = db.prepare('SELECT times FROM days WHERE date=?').get(b.date);
+      try { await insertBooking(row); } catch (e) { if (isUnique(e)) return send(res, 409, { error: 'На это время уже есть запись' }); throw e; }
+      const day = await get('SELECT times FROM days WHERE date=?', [b.date]);
       const times = day ? JSON.parse(day.times) : [];
-      if (!times.includes(b.time)) putDay(b.date, [...times, b.time]);
+      if (!times.includes(b.time)) await putDay(b.date, [...times, b.time]);
       return send(res, 201, { ok: true });
     }
     if (p === '/api/admin/export' && m === 'GET') {
-      const dump = { exportedAt: new Date().toISOString(), settings: s, days: db.prepare('SELECT * FROM days').all(),
-        bookings: db.prepare('SELECT * FROM bookings ORDER BY date, time').all().map(({ token, ...b }) => b) };
+      const dump = { exportedAt: new Date().toISOString(), settings: s, days: await db.all('SELECT * FROM days'),
+        bookings: (await db.all('SELECT * FROM bookings ORDER BY date, time')).map(({ token, ...b }) => b) };
       return send(res, 200, dump, { 'Content-Disposition': `attachment; filename="zapis-backup-${ymd(new Date())}.json"` });
     }
     if (p === '/api/admin/test-notify' && m === 'POST') return send(res, 200, await notifyMaster('✅ Тестовое уведомление с сайта записи. Всё работает!'));
@@ -347,15 +375,20 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   if (url.pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
   if (url.pathname.startsWith('/api/')) {
-    try { await api(req, res, url); } catch (e) { console.error(e); if (!res.headersSent) send(res, 400, { error: 'Ошибка запроса' }); }
+    try { await api(req, res, url); } catch (e) {
+      console.error(e);
+      if (!res.headersSent) send(res, /json|too big/.test(e.message) ? 400 : 500, { error: /json|too big/.test(e.message) ? 'Ошибка запроса' : 'Сервер временно недоступен, попробуйте ещё раз' });
+    }
     return;
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'method' });
   serveStatic(res, url.pathname);
 });
 if (require.main === module) {
-  server.listen(PORT, () => console.log(`Сайт записи: http://localhost:${PORT}`));
-  setInterval(housekeeping, 60e3).unref();
-  housekeeping();
+  ready.then(() => {
+    server.listen(PORT, () => console.log(`Сайт записи: http://localhost:${PORT} (база: ${db.kind})`));
+    setInterval(housekeeping, 60e3).unref();
+    housekeeping();
+  }, (e) => { console.error('Не удалось подключиться к базе:', e.message); process.exit(1); });
 }
-module.exports = { server, db, notifyMaster, housekeeping };
+module.exports = { server, db, ready, notifyMaster, housekeeping };
