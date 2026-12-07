@@ -1,0 +1,12 @@
+{
+  "name": "nail-booking",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Онлайн-запись к nail-мастеру: календарь, предоплата Kaspi, уведомления в WhatsApp/Telegram",
+  "main": "server.js",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "test": "node --no-warnings --test test/*.test.js"
+  }
+}

@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Татьяна Першина — запись</title>
+<meta name="claude:search" content="Сайт nail-мастера Татьяны Першиной с онлайн-записью: объёмный первый экран с флаконом лака и парящими ногтями, услуги с ценами, запись в несколько шагов с анимированными переходами и оплата предоплаты через Kaspi. Есть программа для постоянных клиентов со скидками и кабинет мастера с календарём свободных окон, записями и клиентами.">
+<meta name="description" content="Онлайн-запись на маникюр и педикюр к мастеру Татьяне Першиной">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: дерзко-нежный салон — глянец лака, ночной винный бархат, много воздуха в светлых частях.
+   IDEA: витрина с флаконом лака: всё блестит, наклоняется и ловит свет, как свежее покрытие.
+   PICTURE: 3D-сцена: флакон лака и парящие ногти, наклоняются за курсором; дальше — сама запись.
+   COLOUR and TYPE: винный #1d0612, лак #ff2e74, румяна #ffd6e2, нюд #fbefe9, шампань #e8c79a; Playfair Display italic + Manrope.
+   LAYOUT: герой во весь экран, затем услуги, запись-мастер шагов, лояльность, контакты; на телефоне стопкой. */
+:root{color-scheme:light dark;
+--wine:#1d0612;--wine2:#3b0b25;--lac:#ff2e74;--lac2:#c3124f;--blush:#ffd6e2;--gold:#e8c79a;
+--bg:light-dark(#fffaf8,#140409);--ink:light-dark(#2a0c1a,#fbe9f0);--mute:light-dark(#7d5868,#c3a0b0);
+--nude:light-dark(#fbefe9,#23101a);--card:light-dark(#ffffff,#1f0b15);--line:light-dark(#f0d9e1,#3d1d2c);
+--ok:light-dark(#20794a,#6fdba0);--warn:light-dark(#9a5a10,#f5b870);--acc:light-dark(#c3124f,#ff5d93)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.05;text-wrap:balance}
+h2{font:italic 700 clamp(32px,4.4vw,48px)/1.05 "Playfair Display",Georgia,serif}
+h3{font-size:19px;font-weight:800}
+a{color:inherit}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:46px;padding:11px 20px;font-weight:700;background:var(--nude);transition:transform .2s,box-shadow .2s}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.pri{background:linear-gradient(135deg,var(--lac),var(--lac2));color:#fff;box-shadow:0 10px 28px -10px var(--lac)}
+.pri:hover:not(:disabled){box-shadow:0 14px 34px -10px var(--lac);transform:translateY(-1px)}
+a.pri{display:inline-flex;align-items:center;text-decoration:none;border-radius:14px;padding:11px 22px;min-height:46px;font-weight:800}
+:focus-visible{outline:3px solid var(--lac);outline-offset:3px}
+input,select,textarea{min-height:48px;border:1.5px solid var(--line);border-radius:14px;padding:10px 14px;background:var(--card);width:100%}
+textarea{min-height:80px;resize:vertical}
+label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
+.note{font-size:14px;color:var(--mute)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(5vw,18px)}
+.band{padding:clamp(56px,8vw,110px) 0}
+.price{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* ---- nav ---- */
+.nav{position:fixed;inset:0 0 auto;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px max(5vw,18px);color:#fff;transition:background .3s}
+.nav.solid,.nav.adm-on{background:rgb(29 6 18 / .86);backdrop-filter:blur(12px)}
+.nav b{font:italic 700 20px "Playfair Display",serif}
+.nav nav{display:flex;gap:4px;flex-wrap:wrap}
+.nav nav a{color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:8px 12px;border-radius:99px}
+.nav nav a:hover{background:rgb(255 255 255 / .12)}
+@media(max-width:640px){.nav nav a.hide-s{display:none}}
+
+/* ---- hero ---- */
+.hero{position:relative;min-height:100svh;background:radial-gradient(120% 90% at 75% 40%,#5a1236 0%,var(--wine2) 35%,var(--wine) 75%);color:#fff;overflow:hidden;display:grid;align-items:center}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(40% 35% at 70% 45%,rgb(255 46 116 / .35),transparent 70%);pointer-events:none}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:24px;align-items:center;padding-top:90px;padding-bottom:60px;position:relative;width:100%}
+.hero h1{font:italic 700 clamp(48px,8.4vw,108px)/.95 "Playfair Display",Georgia,serif;letter-spacing:-.01em}
+.hero h1 span{display:block;background:linear-gradient(100deg,#fff 10%,var(--blush) 45%,var(--gold) 70%,#fff 95%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 7s linear infinite}
+@keyframes shine{to{background-position:-250% 0}}
+.hero p.lead{font-size:clamp(17px,1.6vw,20px);color:#f6d3df;max-width:30em;margin:22px 0 30px}
+.hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+.hero .ghost{background:rgb(255 255 255 / .1);color:#fff;border:1.5px solid rgb(255 255 255 / .3);text-decoration:none;display:inline-flex;align-items:center;border-radius:14px;padding:11px 20px;font-weight:700;min-height:46px}
+.hero .facts{display:flex;gap:26px;flex-wrap:wrap;margin-top:38px;color:#f0c5d4;font-size:14px}
+.hero .facts b{display:block;color:#fff;font:italic 700 26px "Playfair Display",serif;white-space:nowrap}
+.scene{position:relative;height:min(68vh,560px);perspective:1100px}
+.stage{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.bottle{position:absolute;left:50%;top:50%;width:min(46%,230px);transform:translate3d(-50%,-50%,40px);transform-style:preserve-3d;animation:sway 9s ease-in-out infinite}
+.bottle svg{width:100%;height:auto;display:block;filter:drop-shadow(0 40px 40px rgb(0 0 0 / .45))}
+@keyframes sway{0%,100%{transform:translate3d(-50%,-50%,40px) rotateY(-16deg) rotateZ(-3deg)}50%{transform:translate3d(-50%,-54%,60px) rotateY(16deg) rotateZ(3deg)}}
+.nail{position:absolute;width:var(--w,64px);aspect-ratio:.72;border-radius:50% 50% 42% 42%/62% 62% 38% 38%;background:linear-gradient(150deg,var(--c1),var(--c2));box-shadow:inset -6px -10px 16px rgb(0 0 0 / .25),inset 6px 8px 14px rgb(255 255 255 / .35),0 24px 40px -14px rgb(0 0 0 / .6);transform:translate3d(0,0,var(--z)) rotate(var(--r));animation:float var(--d,8s) ease-in-out infinite;animation-delay:var(--dl,0s)}
+.nail::after{content:"";position:absolute;left:22%;top:12%;width:22%;height:46%;border-radius:50%;background:linear-gradient(rgb(255 255 255 / .85),transparent);filter:blur(1px)}
+@keyframes float{0%,100%{transform:translate3d(0,0,var(--z)) rotate(var(--r))}50%{transform:translate3d(0,-22px,calc(var(--z) + 30px)) rotate(calc(var(--r) + 10deg))}}
+.spark{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 12px 3px rgb(255 214 226 / .8);animation:tw 3s ease-in-out infinite;animation-delay:var(--dl)}
+@keyframes tw{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:1;transform:scale(1)}}
+.scroll-hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);color:#f0c5d4;font-size:13px;text-decoration:none}
+@media(max-width:820px){.hero .wrap{grid-template-columns:minmax(0,1fr);padding-top:80px}.scene{height:290px;order:-1;margin-bottom:-6px}.hero .facts{margin-top:26px}.scroll-hint{display:none}}
+
+/* ---- reveal & tilt ---- */
+.rv{opacity:0;transform:perspective(900px) translateY(40px) rotateX(14deg);transition:opacity .8s,transform .8s cubic-bezier(.2,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+.tilt{position:relative;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transform-style:preserve-3d;transition:transform .25s ease-out,box-shadow .25s,opacity .8s}
+.tilt.rv:not(.in){transform:perspective(900px) translateY(40px) rotateX(14deg)}
+.tilt.rv.in{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s ease-out,box-shadow .25s,opacity .8s}
+.tilt::after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(280px circle at var(--mx,50%) var(--my,0%),rgb(255 255 255 / .55),transparent 45%);opacity:0;transition:opacity .25s;pointer-events:none;mix-blend-mode:soft-light}
+.tilt:hover::after{opacity:1}
+
+/* ---- services ---- */
+.svcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:18px;margin-top:34px}
+.svc{background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:10px;text-align:left;min-height:170px;box-shadow:0 18px 40px -28px rgb(60 0 30 / .5);cursor:pointer;font-weight:500}
+.svc .dot{width:46px;height:46px;border-radius:50% 50% 42% 42%/62% 62% 38% 38%;background:linear-gradient(150deg,var(--c1),var(--c2));box-shadow:inset -4px -6px 10px rgb(0 0 0 / .2),inset 4px 5px 8px rgb(255 255 255 / .4);transform:translateZ(30px)}
+.svc .pr{margin-top:auto;display:flex;justify-content:space-between;align-items:baseline;gap:8px;transform:translateZ(20px)}
+.svc .pr b{font:italic 700 24px "Playfair Display",serif;color:var(--acc)}
+button.svc{padding:22px}
+button.svc.on{border-color:var(--lac);box-shadow:0 0 0 2px var(--lac),0 22px 40px -24px var(--lac)}
+
+/* ---- booking wizard ---- */
+.book{background:var(--nude)}
+.wiz{margin-top:30px;background:var(--card);border-radius:28px;padding:clamp(18px,3vw,36px);box-shadow:0 40px 80px -50px rgb(60 0 30 / .55);border:1.5px solid var(--line)}
+.prog{display:flex;gap:8px;margin-bottom:26px;flex-wrap:wrap}
+.prog span{flex:1 1 90px;font-size:13px;font-weight:700;color:var(--mute);padding-top:10px;border-top:4px solid var(--line);transition:color .3s,border-color .3s}
+.prog span.on{color:var(--acc);border-color:var(--lac)}
+.panel{display:none}.panel.on{display:block}
+.panel.enterR{animation:inR .55s cubic-bezier(.2,.7,.2,1)}.panel.enterL{animation:inL .55s cubic-bezier(.2,.7,.2,1)}
+.panel.exitL{animation:outL .22s ease-in forwards}.panel.exitR{animation:outR .22s ease-in forwards}
+@keyframes inR{from{opacity:0;transform:perspective(1400px) translateX(60px) rotateY(-28deg)}}
+@keyframes inL{from{opacity:0;transform:perspective(1400px) translateX(-60px) rotateY(28deg)}}
+@keyframes outL{to{opacity:0;transform:perspective(1400px) translateX(-60px) rotateY(28deg)}}
+@keyframes outR{to{opacity:0;transform:perspective(1400px) translateX(60px) rotateY(-28deg)}}
+.panel h3{margin-bottom:16px;font:italic 700 26px "Playfair Display",serif}
+.navrow{display:flex;justify-content:space-between;gap:10px;margin-top:26px;flex-wrap:wrap}
+.dt{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:760px){.dt{grid-template-columns:minmax(0,1fr)}}
+.cal{border:1.5px solid var(--line);border-radius:20px;padding:14px;background:var(--card)}
+.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-weight:800}
+.calh button{background:none;min-width:46px;padding:0;font-size:24px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+.grid .wd{font-size:13px;color:var(--mute);padding:4px 0}
+.grid button{padding:0;min-height:44px;border-radius:12px;background:none;font-weight:500;position:relative}
+.grid button.free{background:var(--nude);font-weight:800}
+.grid button.free:hover{transform:translateY(-2px);box-shadow:0 8px 16px -10px var(--lac)}
+.grid button.sel{background:linear-gradient(135deg,var(--lac),var(--lac2));color:#fff}
+.grid button.today::after{content:"";position:absolute;left:50%;bottom:5px;width:4px;height:4px;border-radius:50%;background:currentColor;transform:translateX(-50%)}
+.grid .cnt{position:absolute;top:3px;right:6px;font-size:11px;font-weight:800;color:var(--acc)}
+.grid .sel .cnt{color:#fff}
+.times{display:flex;flex-wrap:wrap;gap:10px}
+.times button{background:var(--card);border:1.5px solid var(--line);min-width:92px;font-variant-numeric:tabular-nums;animation:pop .4s backwards}
+.times button.on{background:linear-gradient(135deg,var(--lac),var(--lac2));color:#fff;border-color:transparent}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.9)}}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.status{border-radius:16px;padding:14px 16px;margin-top:14px;background:var(--nude)}
+.tag{display:inline-block;font-size:13px;font-weight:800;padding:2px 10px;border-radius:99px;background:var(--nude);white-space:nowrap}
+.tag.ok{color:var(--ok)}.tag.warn{color:var(--warn)}.tag.lac{color:var(--acc)}
+.sum{background:var(--nude);border-radius:20px;padding:18px}
+.sum div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.sum div:last-child{border:0;font-weight:800}
+.payv{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:26px;align-items:start}
+@media(max-width:640px){.payv{grid-template-columns:minmax(0,1fr)}}
+.qr{width:100%;max-width:240px;aspect-ratio:1;border-radius:18px;background:#fff;padding:12px;display:grid;place-items:center;color:#7d5868;font-size:13px;text-align:center;box-shadow:0 20px 40px -24px rgb(60 0 30 / .6)}
+.qr img{width:100%;height:100%;object-fit:contain}
+.timer{font:italic 700 30px "Playfair Display",serif;color:var(--acc);font-variant-numeric:tabular-nums}
+.copy{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ticket{perspective:1200px}
+.ticket .card{max-width:520px;border-radius:26px;padding:28px;color:#fff;background:radial-gradient(120% 120% at 80% 0%,#6a1740,var(--wine));box-shadow:0 40px 70px -40px var(--lac);animation:flipIn 1s cubic-bezier(.2,.7,.2,1)}
+@keyframes flipIn{from{transform:rotateX(70deg) translateY(40px);opacity:0}}
+.ticket h3{font:italic 700 34px "Playfair Display",serif;margin-bottom:10px}
+.ticket a.btn{display:inline-flex;align-items:center;min-height:46px;padding:11px 18px;border-radius:14px;background:#fff;color:var(--wine);font-weight:800;text-decoration:none;margin-top:10px}
+
+/* ---- loyalty ---- */
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:18px;margin-top:34px}
+.tier{border-radius:24px;padding:26px;min-height:190px;color:#fff;display:flex;flex-direction:column;gap:8px;box-shadow:0 30px 50px -34px rgb(60 0 30 / .8)}
+.tier b{font:italic 700 34px "Playfair Display",serif}
+.tier:nth-child(1){background:linear-gradient(150deg,#b57a8f,#6d2d48)}.tier:nth-child(2){background:linear-gradient(150deg,#ff5d93,#b50f4a)}
+.tier:nth-child(3){background:linear-gradient(150deg,#c9798f,#7a1f48)}.tier:nth-child(4){background:linear-gradient(150deg,#d6ad77,#7a4a1f)}
+
+/* ---- footer ---- */
+footer{background:var(--wine);color:#f3cfdc;padding:56px 0 40px}
+footer h2{color:#fff}
+footer .row{display:flex;gap:28px;flex-wrap:wrap;margin-top:20px}
+footer a{color:#fff;font-weight:700}
+
+/* ---- admin ---- */
+.adm{padding-top:96px;padding-bottom:60px;min-height:100svh}
+.adm .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0}
+.adm .tabs button.on{background:var(--ink);color:var(--bg)}
+.acal{display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.acal{grid-template-columns:minmax(0,1fr)}}
+.slot{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 14px;border:1.5px solid var(--line);border-radius:16px;margin-bottom:8px;background:var(--card)}
+.slot .t{font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;min-width:62px}
+.slot .who{flex:1 1 200px}.slot .acts{display:flex;gap:6px;flex-wrap:wrap}
+.slot .acts button{min-height:40px;padding:6px 12px;font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>*{flex:1 1 130px}.row>button,.row>a{flex:0 0 auto}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.box{background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:22px;max-width:760px}
+.banner{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:99px;font-size:13px;width:max-content;max-width:calc(100% - 24px);text-align:center}
+.toast{position:fixed;left:50%;top:76px;transform:translate(-50%,-10px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;opacity:0;transition:.3s;pointer-events:none;z-index:40;max-width:calc(100% - 24px)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv,.tilt.rv:not(.in){opacity:1;transform:none}html{scroll-behavior:auto}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header class="nav" id="nav"><b id="navName">Татьяна Першина</b><nav id="navLinks"><a href="#services" class="hide-s">Услуги</a><a href="#book">Запись</a><a href="#loyalty" class="hide-s">Бонусы</a><a href="#contacts" class="hide-s">Контакты</a></nav></header>
+
+<div id="site">
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1><span id="heroName">Татьяна<br>Першина</span></h1>
+      <p class="lead"><span id="heroTitle">Маникюр и педикюр</span>. Аккуратная работа, стойкое покрытие и запись онлайн за минуту — выберите удобное время прямо сейчас.</p>
+      <div class="cta"><a href="#book" class="pri">Записаться онлайн</a><a href="#services" class="ghost">Услуги и цены</a></div>
+      <div class="facts"><div><b id="fMin">—</b>стоимость от</div><div><b id="fDays">—</b>дней со свободным временем</div><div><b id="fGold">—</b>для постоянных</div></div>
+    </div>
+    <div class="scene" aria-hidden="true"><div class="stage" id="stage"></div></div>
+  </div>
+  <a href="#services" class="scroll-hint">Листайте вниз ↓</a>
+</section>
+
+<section class="band" id="services"><div class="wrap">
+  <h2 class="rv">Услуги и цены</h2>
+  <p class="note rv">Нажмите на услугу, чтобы сразу перейти к записи.</p>
+  <div class="svcs" id="svcShow"></div>
+</div></section>
+
+<section class="band book" id="book"><div class="wrap">
+  <h2 class="rv">Онлайн-запись</h2>
+  <p class="note rv">Впервые у мастера — предоплата <b id="depPct">50</b>% через Kaspi. Постоянные клиенты платят на месте.</p>
+  <div class="wiz">
+    <div class="prog" id="prog"><span data-s="1" class="on">1. Услуга</span><span data-s="2">2. Дата и время</span><span data-s="3">3. Ваши данные</span><span data-s="4">4. Готово</span></div>
+    <div class="panel on" data-p="1"><h3>Что будем делать?</h3><div class="svcs" id="svcPick" style="margin-top:0"></div>
+      <div class="navrow"><span></span><button class="pri" data-go="2" id="to2" disabled>Дальше →</button></div></div>
+    <div class="panel" data-p="2"><h3>Выберите день и время</h3>
+      <div class="dt"><div class="cal"><div class="calh"><button id="cPrev" aria-label="Предыдущий месяц">‹</button><span id="cTitle"></span><button id="cNext" aria-label="Следующий месяц">›</button></div><div class="grid" id="cGrid"></div></div>
+        <div><p class="note" id="dayLabel">Подсвечены дни, где есть свободное время.</p><div class="times" id="times"></div></div></div>
+      <div class="navrow"><button data-go="1">← Назад</button><button class="pri" data-go="3" id="to3" disabled>Дальше →</button></div></div>
+    <div class="panel" data-p="3"><h3>Как с вами связаться?</h3>
+      <form id="bForm" class="two"><div>
+        <label for="fName">Имя</label><input id="fName" autocomplete="name" required maxlength="60">
+        <label for="fPhone">Телефон (WhatsApp)</label><input id="fPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" required>
+        <label for="fCom">Пожелания (необязательно)</label><textarea id="fCom" maxlength="300" placeholder="Например: хочу френч, нужна коррекция"></textarea>
+        <div id="cStatus"></div></div>
+        <div><div class="sum" id="sum"></div>
+          <div class="navrow"><button type="button" data-go="2">← Назад</button><button class="pri" id="bSubmit" type="submit" disabled>Записаться</button></div></div>
+      </form></div>
+    <div class="panel" data-p="4" id="pPay"></div>
+    <div class="panel" data-p="5" id="pDone"></div>
+  </div>
+</div></section>
+
+<section class="band" id="loyalty"><div class="wrap">
+  <h2 class="rv">Для своих — особые условия</h2>
+  <p class="note rv">Статус считается автоматически по номеру телефона после каждого визита.</p>
+  <div class="tiers" id="tiers"></div>
+</div></section>
+
+<footer id="contacts"><div class="wrap">
+  <h2 id="ftName">Татьяна Першина</h2>
+  <div class="row" id="ftRow"></div>
+  <p class="note" style="margin-top:30px"><a href="#admin" style="color:#c99aad;font-weight:500">Вход для мастера</a></p>
+</div></footer>
+</div>
+
+<main id="admin" class="adm wrap" hidden></main>
+<div class="toast" id="toast" role="status"></div>
+<div class="banner" id="banner" hidden></div>
+
+<script>
+{
+/* ================= utils ================= */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const MONTHS=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const MGEN=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const WD=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],WDL=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+const tg=n=>Math.round(n).toLocaleString('ru-RU')+' ₸';
+const nice=k=>{const d=parse(k);return d.getDate()+' '+MGEN[d.getMonth()]+', '+WDL[d.getDay()]};
+const phoneKey=p=>String(p||'').replace(/\D/g,'').slice(-10);
+const today=()=>ymd(new Date());
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FINE=matchMedia('(pointer:fine)').matches;
+const wait=ms=>new Promise(r=>setTimeout(r,RM?0:ms));
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),3200)};
+const LAC=[['#ff6a9a','#c3124f'],['#ffc2d4','#e0628d'],['#e8c79a','#a8743c'],['#b0164f','#4d0622'],['#f5d0c5','#c98d7c'],['#ff2e74','#7a0b33']];
+const waLink=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length<10)return'';if(d.length===10)d='7'+d;if(d.length===11&&d[0]==='8')d='7'+d.slice(1);return'https://wa.me/'+d};
+
+/* ================= API (сервер или демо) ================= */
+let DEMO=false;
+async function api(method,path,body){
+  if(DEMO)return demoApi(method,path,body);
+  const r=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'});
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!j){const e=new Error('Сервер недоступен');e.status=0;throw e}
+  if(!r.ok){const e=new Error(j.error||'Ошибка '+r.status);e.status=r.status;throw e}
+  return j}
+
+/* --- демо-режим: та же логика прямо в браузере, для предпросмотра без сервера --- */
+const DK='tp-demo-v2';let D=null;
+function dLoad(){try{const s=JSON.parse(localStorage.getItem(DK)||'null');if(s)return s}catch(e){}
+  const days={},d=new Date();for(let i=1;i<=28;i++){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+i);if(x.getDay())days[ymd(x)]=x.getDay()===6?['10:00','12:30','15:00']:['10:00','12:30','15:00','17:30']}
+  return{settings:{master:'Татьяна Першина',title:'Маникюр и педикюр',city:'',address:'',instagram:'',whatsapp:'',deposit:50,regularFrom:1,silverFrom:5,silverPct:5,goldFrom:10,goldPct:10,template:['10:00','12:30','15:00','17:30'],kaspiPhone:'',kaspiName:'',kaspiLink:'',kaspiQr:'',
+    services:[{id:'s1',name:'Маникюр классический',price:6000,dur:60},{id:'s2',name:'Маникюр + гель-лак',price:9000,dur:120},{id:'s3',name:'Наращивание ногтей',price:15000,dur:180},{id:'s4',name:'Педикюр с покрытием',price:11000,dur:120},{id:'s5',name:'Снятие и уход',price:3000,dur:40}]},days,bookings:[]}}
+const dSave=()=>{try{localStorage.setItem(DK,JSON.stringify(D))}catch(e){}};
+function dExpire(){const n=new Date().toISOString();for(const b of D.bookings)if(b.status==='booked'&&b.pay_status==='pending'&&b.expires_at<n){b.status='cancelled';b.cancel_reason='unpaid'}}
+function dFree(){dExpire();const t=today(),now=new Date(),hm=pad(now.getHours())+':'+pad(now.getMinutes()),out={};
+  for(const[k,ts]of Object.entries(D.days).sort()){if(k<t)continue;const f=ts.filter(x=>!D.bookings.some(b=>b.status==='booked'&&b.date===k&&b.time===x)&&(k>t||x>hm));if(f.length)out[k]=f}return out}
+function dClient(key){const s=D.settings,visits=D.bookings.filter(b=>b.phone_key===key&&b.status==='done').length;
+  let tier={code:'new',label:'Новый клиент',pct:0};if(visits>=s.goldFrom)tier={code:'gold',label:'VIP-клиент',pct:s.goldPct};else if(visits>=s.silverFrom)tier={code:'silver',label:'Постоянный+',pct:s.silverPct};else if(visits>=s.regularFrom)tier={code:'regular',label:'Постоянный клиент',pct:0};
+  return{visits,tier,prepay:visits<s.regularFrom}}
+async function demoApi(m,p,b){D||=dLoad();await wait(120);const s=D.settings;let mm;const err=(st,t)=>{const e=new Error(t);e.status=st;throw e};
+  if(p==='/api/public'){const{kaspiQr,...pub}=s;return{settings:pub,free:dFree()}}
+  if(p==='/api/client')return dClient(phoneKey(b.phone));
+  if(p==='/api/bookings'){const svc=s.services.find(x=>x.id===b.serviceId);if(!svc||!(dFree()[b.date]||[]).includes(b.time))err(409,'Это время уже заняли — выберите другое');
+    const key=phoneKey(b.phone),c=dClient(key),total=Math.round(svc.price*(100-c.tier.pct)/100),deposit=c.prepay&&s.deposit>0?Math.round(total*s.deposit/100):0;
+    const row={id:Array.from({length:12},()=>'0123456789abcdef'[Math.random()*16|0]).join(''),date:b.date,time:b.time,service_id:svc.id,service:svc.name,price:svc.price,discount:c.tier.pct,total,deposit,name:b.name,phone:b.phone,phone_key:key,comment:b.comment||'',status:'booked',pay_status:deposit?'pending':'none',expires_at:deposit?new Date(Date.now()+30*6e4).toISOString():null,created_at:new Date().toISOString()};
+    D.bookings.push(row);dSave();return{booking:{...row,payStatus:row.pay_status,expiresAt:row.expires_at},token:'demo',pay:deposit?{kaspiPhone:s.kaspiPhone,kaspiName:s.kaspiName,kaspiLink:s.kaspiLink,kaspiQr:s.kaspiQr}:null}}
+  if(mm=/^\/api\/bookings\/(\w+)\/paid$/.exec(p)){dExpire();const r=D.bookings.find(x=>x.id===mm[1]);if(!r||r.status!=='booked')err(409,'Время на оплату истекло — запишитесь заново');if(r.pay_status==='pending'){r.pay_status='claimed';r.expires_at=null}dSave();return{booking:{...r,payStatus:r.pay_status}}}
+  if(p==='/api/admin/login'||p==='/api/admin/logout')return{ok:true};
+  if(p==='/api/admin/state'){dExpire();return{settings:s,days:D.days,bookings:D.bookings,notify:{whatsapp:false,telegram:false}}}
+  if(p==='/api/admin/settings'){D.settings={...s,...b};dSave();return{settings:D.settings}}
+  if(mm=/^\/api\/admin\/days\/([\d-]+)$/.exec(p)){const t=[...new Set(b.times)].sort();if(t.length)D.days[mm[1]]=t;else delete D.days[mm[1]];dSave();return{ok:true}}
+  if(p==='/api/admin/days'){for(const[k,t]of Object.entries(b.days)){if(t.length)D.days[k]=t;else delete D.days[k]}dSave();return{ok:true}}
+  if(mm=/^\/api\/admin\/bookings\/(\w+)$/.exec(p)){const r=D.bookings.find(x=>x.id===mm[1]);if(b.status==='booked'&&D.bookings.some(x=>x!==r&&x.status==='booked'&&x.date===r.date&&x.time===r.time))err(409,'Это время уже занято другой записью');if(b.status)r.status=b.status;if(b.payStatus)r.pay_status=b.payStatus;if(r.pay_status!=='pending')r.expires_at=null;dSave();return{ok:true}}
+  if(p==='/api/admin/test-notify')return{};
+  err(404,'Не найдено')}
+
+/* ================= state ================= */
+let S={settings:null,free:{}};
+const W={step:1,svc:null,date:null,time:null,ym:null,client:null,booking:null,token:null,pay:null};
+async function loadPublic(){
+  try{S=await api('GET','/api/public')}catch(e){
+    if(!DEMO&&!e.status){DEMO=true;const b=$('#banner');b.hidden=false;b.textContent='Демо-режим: сервер не подключён, записи сохраняются только в этом браузере.';return loadPublic()}
+    toast(e.message);return}
+  renderSite()}
+async function refreshFree(){try{S=await api('GET','/api/public');renderSite()}catch(e){}}
+
+/* ================= hero 3D ================= */
+function buildScene(master){
+  const ini=esc(String(master||'Т П').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join(''));
+  const nails=[[8,14,-60,-18,74,0],[72,8,-120,24,58,1],[80,62,60,-30,70,3],[4,66,20,12,62,5],[22,86,-160,-8,50,2],[30,4,-220,34,44,4],[88,34,-80,8,40,1]];
+  $('#stage').innerHTML=`<div class="bottle"><svg viewBox="0 0 200 320" role="img" aria-label="Флакон лака">
+  <defs><linearGradient id="lq" x1="0" x2="1"><stop offset="0" stop-color="#7a0b33"/><stop offset=".35" stop-color="#ff2e74"/><stop offset=".6" stop-color="#ff6a9a"/><stop offset="1" stop-color="#8f0e3d"/></linearGradient>
+  <linearGradient id="cap" x1="0" x2="1"><stop offset="0" stop-color="#14030b"/><stop offset=".45" stop-color="#4a1630"/><stop offset=".55" stop-color="#2a0817"/><stop offset="1" stop-color="#0d0207"/></linearGradient>
+  <linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".18" stop-color="#fff" stop-opacity=".55"/><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".82" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="gold" x1="0" x2="1"><stop offset="0" stop-color="#8b5a2b"/><stop offset=".5" stop-color="#f6dcb4"/><stop offset="1" stop-color="#8b5a2b"/></linearGradient></defs>
+  <rect x="68" y="6" width="64" height="112" rx="14" fill="url(#cap)"/><rect x="78" y="14" width="10" height="94" rx="5" fill="#fff" opacity=".18"/>
+  <rect x="62" y="112" width="76" height="16" rx="5" fill="url(#gold)"/>
+  <path d="M40 150q0-24 24-24h72q24 0 24 24v126q0 34-34 34H74q-34 0-34-34z" fill="url(#lq)"/>
+  <path d="M40 150q0-24 24-24h72q24 0 24 24v126q0 34-34 34H74q-34 0-34-34z" fill="url(#gl)"/>
+  <path d="M54 160q0-12 12-12h8v140h-6q-14 0-14-14z" fill="#fff" opacity=".22"/>
+  <text x="100" y="236" text-anchor="middle" font-family="Playfair Display,serif" font-style="italic" font-weight="700" font-size="34" fill="#fff" opacity=".92">${ini}</text></svg></div>`+
+  nails.map(([x,y,z,r,w,c],i)=>`<i class="nail" style="left:${x}%;top:${y}%;--z:${z}px;--r:${r}deg;--w:${w}px;--c1:${LAC[c][0]};--c2:${LAC[c][1]};--d:${7+i%4}s;--dl:-${i*1.3}s"></i>`).join('')+
+  Array.from({length:9},(_,i)=>`<i class="spark" style="left:${(i*37)%95}%;top:${(i*53)%90}%;--dl:-${i*.4}s"></i>`).join('')}
+if(!RM&&FINE){const st=$('#stage'),h=$('.hero');h.addEventListener('pointermove',e=>{const x=e.clientX/innerWidth-.5,y=e.clientY/innerHeight-.5;st.style.transform=`rotateY(${x*22}deg) rotateX(${-y*16}deg)`});h.addEventListener('pointerleave',()=>st.style.transform='')}
+
+/* ================= tilt & reveal ================= */
+function tilt(root=document){if(RM||!FINE)return;
+  for(const el of root.querySelectorAll('.tilt:not([data-tl])')){el.dataset.tl=1;
+    el.addEventListener('pointermove',e=>{const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;el.style.setProperty('--ry',(x-.5)*14+'deg');el.style.setProperty('--rx',(.5-y)*12+'deg');el.style.setProperty('--mx',x*100+'%');el.style.setProperty('--my',y*100+'%')});
+    el.addEventListener('pointerleave',()=>{el.style.setProperty('--rx','0deg');el.style.setProperty('--ry','0deg')})}}
+const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}},{threshold:.12});
+const reveal=()=>{for(const el of $$('.rv:not(.in)'))io.observe(el)};
+
+/* ================= site render ================= */
+function svcCard(s,i,btn){const c=LAC[i%LAC.length];
+  const inner=`<span class="dot"></span><h3>${esc(s.name)}</h3><span class="pr"><span class="note">${esc(s.dur)} мин</span><b class="price">${tg(s.price)}</b></span>`;
+  return btn?`<button type="button" data-s="${esc(s.id)}" class="svc tilt ${W.svc===s.id?'on':''}" style="--c1:${c[0]};--c2:${c[1]}">${inner}</button>`
+    :`<div data-pick="${esc(s.id)}" role="button" tabindex="0" class="svc tilt rv" style="--c1:${c[0]};--c2:${c[1]};transition-delay:${i*70}ms">${inner}</div>`}
+function renderSite(){const s=S.settings;if(!s)return;
+  document.title=s.master+' — запись';$('#navName').textContent=s.master;$('#ftName').textContent=s.master;
+  $('#heroName').innerHTML=s.master.trim().split(/\s+/).map(esc).join('<br>');$('#heroTitle').textContent=s.title||'Маникюр и педикюр';
+  $('#fMin').textContent=s.services.length?tg(Math.min(...s.services.map(x=>x.price))):'—';$('#fDays').textContent=Object.keys(S.free).length;$('#fGold').textContent=s.goldPct?'−'+s.goldPct+'%':'—';
+  $('#depPct').textContent=s.deposit;
+  $('#svcShow').innerHTML=s.services.map((x,i)=>svcCard(x,i,false)).join('')||'<p class="note">Скоро здесь появятся услуги.</p>';
+  $('#tiers').innerHTML=[['Первый визит',`Предоплата ${s.deposit}% через Kaspi — так время закрепляется за вами.`],['Постоянный',`С ${s.regularFrom}-го визита — без предоплаты, оплата на месте.`],[`−${s.silverPct}%`,`Скидка на все услуги с ${s.silverFrom}-го визита.`],[`−${s.goldPct}%`,`VIP-статус и скидка с ${s.goldFrom}-го визита.`]].map(([t,d],i)=>`<div class="tier tilt rv" style="transition-delay:${i*80}ms"><b>${esc(t)}</b><span>${esc(d)}</span></div>`).join('');
+  const f=[],lab=t=>`<span class="note" style="color:#c99aad">${t}</span><br>`;
+  if(s.city||s.address)f.push(`<div>${lab('Адрес')}<b>${esc([s.city,s.address].filter(Boolean).join(', '))}</b></div>`);
+  const wa=waLink(s.whatsapp);if(wa)f.push(`<div>${lab('WhatsApp')}<a href="${wa}" target="_blank" rel="noopener">${esc(s.whatsapp)}</a></div>`);
+  if(s.instagram)f.push(`<div>${lab('Instagram')}<a href="https://instagram.com/${encodeURIComponent(s.instagram)}" target="_blank" rel="noopener">@${esc(s.instagram)}</a></div>`);
+  $('#ftRow').innerHTML=f.join('')||'<p>Запишитесь онлайн — мастер получит уведомление и будет ждать вас.</p>';
+  if($('#stage').dataset.m!==s.master){buildScene(s.master);$('#stage').dataset.m=s.master}
+  renderWizard();tilt();reveal()}
+
+/* ================= wizard ================= */
+function calHTML(y,m,cell){const off=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();let h=WD.map(w=>`<div class="wd">${w}</div>`).join('')+'<div></div>'.repeat(off);for(let d=1;d<=n;d++)h+=cell(ymd(new Date(y,m,d)),d);return h}
+function renderWizard(){const s=S.settings;if(!s)return;
+  if(!W.ym){const first=Object.keys(S.free).sort()[0];const d=first?parse(first):new Date();W.ym=[d.getFullYear(),d.getMonth()]}
+  $('#svcPick').innerHTML=s.services.map((x,i)=>svcCard(x,i,true)).join('');$('#to2').disabled=!W.svc;
+  const[y,m]=W.ym;$('#cTitle').textContent=MONTHS[m]+' '+y;const t=today();
+  if(W.date&&!(S.free[W.date]||[]).length){W.date=null;W.time=null}
+  if(W.time&&!(S.free[W.date]||[]).includes(W.time))W.time=null;
+  $('#cGrid').innerHTML=calHTML(y,m,(k,d)=>{const f=(S.free[k]||[]).length;return`<button type="button" data-d="${k}" class="${f?'free':''} ${W.date===k?'sel':''} ${k===t?'today':''}" ${f?'':'disabled'} aria-label="${d} ${MGEN[m]}${f?', свободно '+f:''}">${d}${f?`<span class="cnt">${f}</span>`:''}</button>`});
+  $('#dayLabel').textContent=W.date?nice(W.date):'Подсвечены дни, где есть свободное время.';
+  $('#times').innerHTML=W.date?(S.free[W.date]||[]).map((x,i)=>`<button type="button" data-t="${esc(x)}" class="${W.time===x?'on':''}" style="animation-delay:${i*50}ms">${esc(x)}</button>`).join(''):(Object.keys(S.free).length?'':'<p class="note">Свободных окон пока нет — напишите мастеру.</p>');
+  $('#to3').disabled=!(W.date&&W.time);renderSummary();tilt($('#svcPick'))}
+function quote(){const s=S.settings,svc=s.services.find(x=>x.id===W.svc);if(!svc)return null;const c=W.client,pct=c?c.tier.pct:0,total=Math.round(svc.price*(100-pct)/100),dep=c&&c.prepay&&s.deposit>0?Math.round(total*s.deposit/100):0;return{svc,c,pct,total,dep}}
+function renderSummary(){const q=quote(),c=W.client;
+  $('#cStatus').innerHTML=c?`<div class="status">${c.visits?`С возвращением! <span class="tag ${c.tier.pct?'lac':'ok'}">${esc(c.tier.label)}</span><br>Визитов: ${c.visits}. Оплата на месте${c.tier.pct?`, ваша скидка <b>${c.tier.pct}%</b>`:''}.`:`Вы у нас впервые — добро пожаловать! <span class="tag warn">Новый клиент</span><br>Нужна предоплата <b>${S.settings.deposit}%</b> через Kaspi, остальное — на месте.`}</div>`:'';
+  if(!q||!W.date||!W.time){$('#sum').innerHTML='<p class="note" style="margin:0">Выберите услугу и время.</p>';$('#bSubmit').disabled=true;return}
+  $('#sum').innerHTML=`<div><span>${esc(q.svc.name)}</span><span class="price">${tg(q.svc.price)}</span></div><div><span>${esc(nice(W.date))}</span><span class="price">${esc(W.time)}</span></div>${q.pct?`<div><span>Скидка постоянного клиента</span><span class="price">−${q.pct}%</span></div>`:''}${c?(q.dep?`<div><span>Предоплата сейчас</span><span class="price">${tg(q.dep)}</span></div><div><span>Останется на месте</span><span class="price">${tg(q.total-q.dep)}</span></div>`:`<div><span>Оплата на месте</span><span class="price">${tg(q.total)}</span></div>`):`<div><span>Итого</span><span class="price">${tg(q.total)}</span></div>`}`;
+  $('#bSubmit').disabled=!($('#fName').value.trim()&&phoneKey($('#fPhone').value).length===10&&c);
+  $('#bSubmit').textContent=c&&q.dep?`Записаться и оплатить ${tg(q.dep)}`:'Записаться'}
+async function go(n){if(n===W.step)return;const cur=$(`.panel[data-p="${W.step}"]`),nx=$(`.panel[data-p="${n}"]`),fw=n>W.step;
+  cur.classList.add(fw?'exitL':'exitR');await wait(220);cur.classList.remove('on','exitL','exitR');
+  nx.classList.add('on',fw?'enterR':'enterL');nx.addEventListener('animationend',()=>nx.classList.remove('enterR','enterL'),{once:true});
+  W.step=n;for(const p of $$('#prog span'))p.classList.toggle('on',+p.dataset.s<=Math.min(n,4));
+  const top=$('.wiz').getBoundingClientRect().top;if(top<0||top>innerHeight*.6)$('.wiz').scrollIntoView({behavior:RM?'auto':'smooth',block:'start'})}
+let phT;async function checkClient(){const k=phoneKey($('#fPhone').value);if(k.length!==10){W.client=null;renderSummary();return}
+  try{W.client=await api('POST','/api/client',{phone:k})}catch(e){W.client=null;toast(e.message)}renderSummary()}
+async function submit(e){e.preventDefault();if(!quote())return;$('#bSubmit').disabled=true;
+  try{const r=await api('POST','/api/bookings',{serviceId:W.svc,date:W.date,time:W.time,name:$('#fName').value.trim(),phone:$('#fPhone').value.trim(),comment:$('#fCom').value.trim()});
+    W.booking=r.booking;W.token=r.token;W.pay=r.pay;try{localStorage.setItem('tp-me',JSON.stringify({name:$('#fName').value.trim(),phone:$('#fPhone').value.trim()}))}catch(e){}
+    if(r.pay){renderPay();go(4)}else{renderDone();go(5)}refreshFree()}
+  catch(err){toast(err.message);if(err.status===409){await refreshFree();go(2)}else $('#bSubmit').disabled=false}}
+let tick;function renderPay(){const b=W.booking,p=W.pay||{};clearInterval(tick);
+  $('#pPay').innerHTML=`<h3>Предоплата ${tg(b.deposit)}</h3><div class="payv"><div class="qr">${p.kaspiQr?`<img src="${esc(p.kaspiQr)}" alt="QR для оплаты через Kaspi">`:'QR-код появится, когда мастер добавит его в настройках'}</div>
+   <div><p style="margin-top:0">Время <b>${esc(nice(b.date))}, ${esc(b.time)}</b> закреплено за вами. Чтобы подтвердить запись:</p>
+   <ol style="padding-left:20px"><li>Откройте Kaspi.kz и отсканируйте QR${p.kaspiLink?' или нажмите «Оплатить в Kaspi»':''}${p.kaspiPhone?' — или переведите по номеру ниже':''}.</li><li>Сумма: <b class="price">${tg(b.deposit)}</b>.</li><li>Вернитесь сюда и нажмите «Я оплатил(а)».</li></ol>
+   ${p.kaspiPhone?`<div class="copy"><b class="price" style="font-size:20px">${esc(p.kaspiPhone)}</b>${p.kaspiName?`<span class="note">${esc(p.kaspiName)}</span>`:''}<button type="button" id="cpy">Скопировать</button></div>`:''}
+   ${p.kaspiLink&&/^https:\/\//.test(p.kaspiLink)?`<p><a class="pri" href="${esc(p.kaspiLink)}" target="_blank" rel="noopener">Оплатить в Kaspi</a></p>`:''}
+   <p class="note">Время держится за вами ещё <span class="timer" id="timer"></span></p>
+   <div class="navrow"><span></span><button class="pri" id="paidBtn">Я оплатил(а)</button></div></div></div>`;
+  const end=b.expiresAt?Date.parse(b.expiresAt):Date.now()+18e5;
+  const upd=()=>{const s=Math.max(0,Math.round((end-Date.now())/1e3)),el=$('#timer');if(el)el.textContent=pad(Math.floor(s/60))+':'+pad(s%60);if(!s){clearInterval(tick);toast('Время на оплату истекло — выберите время заново');refreshFree();go(2)}};upd();tick=setInterval(upd,1000)}
+function renderDone(){const b=W.booking,s=S.settings,wa=waLink(s.whatsapp);clearInterval(tick);
+  const txt=`Здравствуйте! Записалась на «${b.service}», ${nice(b.date)} в ${b.time}. ${b.name}`;
+  $('#pDone').innerHTML=`<div class="ticket"><div class="card"><h3>Вы записаны!</h3><p style="font-size:18px"><b>${esc(b.service)}</b><br>${esc(nice(b.date))}, ${esc(b.time)}</p>
+   <p>${b.deposit?(b.payStatus==='paid'?`Предоплата ${tg(b.deposit)} получена.`:`Предоплата ${tg(b.deposit)} отмечена — мастер проверит поступление.`)+` На месте: <b class="price">${tg(b.total-b.deposit)}</b>.`:`Оплата на месте: <b class="price">${tg(b.total)}</b>${b.discount?` (скидка ${b.discount}%)`:''}.`}</p>
+   <p style="color:#f3cfdc">Мастер получил уведомление о вашей записи.</p>
+   ${wa?`<a class="btn" href="${wa}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Написать мастеру в WhatsApp</a>`:''}</div></div>
+   <div class="navrow"><span></span><button id="again">Новая запись</button></div>`}
+
+/* ================= events: site ================= */
+document.addEventListener('click',async e=>{const t=e.target.closest('button,[data-pick]');if(!t||t.closest('#admin'))return;
+  if(t.dataset.pick){W.svc=t.dataset.pick;renderWizard();$('#book').scrollIntoView({behavior:RM?'auto':'smooth'});if(W.step===1)setTimeout(()=>go(2),RM?0:600);return}
+  if(t.closest('#svcPick')&&t.dataset.s){W.svc=t.dataset.s;renderWizard();return}
+  if(t.dataset.go){go(+t.dataset.go);return}
+  if(t.closest('#cGrid')&&t.dataset.d){W.date=t.dataset.d;W.time=null;renderWizard();return}
+  if(t.closest('#times')&&t.dataset.t){W.time=t.dataset.t;renderWizard();return}
+  if(t.id==='cPrev'||t.id==='cNext'){let[y,m]=W.ym;m+=t.id==='cNext'?1:-1;if(m<0){m=11;y--}if(m>11){m=0;y++}W.ym=[y,m];renderWizard();return}
+  if(t.id==='cpy'){try{await navigator.clipboard.writeText(W.pay.kaspiPhone);toast('Номер скопирован')}catch(err){toast('Не удалось скопировать')}return}
+  if(t.id==='paidBtn'){t.disabled=true;try{const r=await api('POST',`/api/bookings/${W.booking.id}/paid`,{token:W.token});W.booking={...W.booking,...r.booking};renderDone();go(5)}catch(err){toast(err.message);t.disabled=false;if(err.status===409){refreshFree();go(2)}}return}
+  if(t.id==='again'){W.time=null;W.date=null;W.booking=null;refreshFree();go(1)}});
+document.addEventListener('keydown',e=>{const t=e.target.closest?.('[data-pick]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}});
+$('#fName').addEventListener('input',renderSummary);
+$('#fPhone').addEventListener('input',()=>{clearTimeout(phT);phT=setTimeout(checkClient,350);W.client=null;renderSummary()});
+$('#bForm').addEventListener('submit',submit);
+addEventListener('scroll',()=>$('#nav').classList.toggle('solid',scrollY>40),{passive:true});
+try{const me=JSON.parse(localStorage.getItem('tp-me')||'null');if(me){$('#fName').value=me.name||'';$('#fPhone').value=me.phone||'';setTimeout(checkClient,0)}}catch(e){}
+
+/* ================= admin ================= */
+const A={st:null,tab:'cal',day:today(),ym:[new Date().getFullYear(),new Date().getMonth()],qr:undefined};
+const STL={booked:['Записан','lac'],done:['Пришёл','ok'],noshow:['Не пришёл','warn'],cancelled:['Отменено','']};
+const PAYL={none:['Оплата на месте',''],pending:['Ждём предоплату','warn'],claimed:['Клиент оплатил — проверьте Kaspi','warn'],paid:['Предоплата получена','ok']};
+const adm=$('#admin');
+function route(){const isA=location.hash==='#admin';$('#site').hidden=isA;adm.hidden=!isA;$('#navLinks').hidden=isA;$('#nav').classList.toggle('adm-on',isA);if(isA){scrollTo(0,0);openAdmin()}}
+async function openAdmin(){adm.innerHTML='<p class="note">Загрузка…</p>';try{A.st=await api('GET','/api/admin/state');renderAdmin()}catch(e){if(e.status===401)renderLogin();else adm.innerHTML=`<p>${esc(e.message)}</p>`}}
+function renderLogin(){adm.innerHTML=`<div class="box" style="max-width:420px;margin:40px auto"><h2>Кабинет мастера</h2>${DEMO?'<p class="note">Демо-режим: подойдёт любой пароль.</p>':''}<form id="lf"><label for="pw">Пароль</label><input id="pw" type="password" autocomplete="current-password" required><p class="row"><button class="pri">Войти</button><a href="#book" style="align-self:center">← На сайт</a></p></form></div>`;$('#pw').focus()}
+const taken=(k,t)=>A.st.bookings.some(b=>b.date===k&&b.time===t&&b.status==='booked');
+function renderAdmin(){const st=A.st,n=st.notify;
+  adm.innerHTML=`<div class="row" style="align-items:center"><h2 style="flex:1 1 auto">Кабинет мастера</h2><a href="#book">На сайт</a><button id="logout">Выйти</button></div>
+  ${n.whatsapp||n.telegram?'':`<p class="status">Уведомления на телефон пока не подключены. ${DEMO?'В демо-режиме они не отправляются.':'Добавьте ключи WhatsApp или Telegram на хостинге (см. README).'}</p>`}
+  <div class="tabs">${[['cal','Календарь'],['list','Записи'],['clients','Клиенты'],['set','Настройки']].map(([k,l])=>`<button data-tab="${k}" class="${A.tab===k?'on':''}">${l}${k==='list'?` (${st.bookings.filter(b=>b.status==='booked'&&b.date>=today()).length})`:''}</button>`).join('')}</div><div id="tab"></div>`;
+  ({cal:tabCal,list:tabList,clients:tabClients,set:tabSet})[A.tab]()}
+function tabCal(){const[y,m]=A.ym,t=today(),days=A.st.days;
+  $('#tab').innerHTML=`<div class="acal"><div><div class="cal"><div class="calh"><button id="aPrev" aria-label="Предыдущий месяц">‹</button><span>${MONTHS[m]} ${y}</span><button id="aNext" aria-label="Следующий месяц">›</button></div><div class="grid">${calHTML(y,m,(k,d)=>{const all=days[k]||[],f=all.filter(x=>!taken(k,x)).length;return`<button type="button" data-ad="${k}" class="${all.length?'free':''} ${A.day===k?'sel':''} ${k===t?'today':''}">${d}${all.length?`<span class="cnt">${f}</span>`:''}</button>`})}</div></div>
+   <p class="note">Цифра — свободные окна. Нажмите на день, чтобы изменить.</p><button id="fill">Заполнить будни месяца шаблоном</button></div><div id="day"></div></div>`;
+  renderDay()}
+function bookingRow(b){const s=STL[b.status]||STL.booked,p=PAYL[b.pay_status]||PAYL.none,wa=waLink(b.phone);
+  return`<div class="slot"><span class="t">${esc(b.time)}</span><span class="who"><b>${esc(b.name)}</b> · ${wa?`<a class="price" href="${wa}" target="_blank" rel="noopener">${esc(b.phone)}</a>`:`<span class="price">${esc(b.phone)}</span>`}<br>${esc(b.service)} · <span class="price">${tg(b.total)}</span>${b.discount?` <span class="note">(−${b.discount}%)</span>`:''}<br><span class="tag ${s[1]}">${s[0]}</span> <span class="tag ${p[1]}">${p[0]}${b.deposit?' · '+tg(b.deposit):''}</span>${b.comment?`<br><span class="note">«${esc(b.comment)}»</span>`:''}</span>
+  <span class="acts">${(b.pay_status==='claimed'||b.pay_status==='pending')&&b.status==='booked'?`<button data-bid="${esc(b.id)}" data-pay="paid">Предоплата получена</button>`:''}${b.status==='booked'?`<button data-bid="${esc(b.id)}" data-st="done">Пришёл</button><button data-bid="${esc(b.id)}" data-st="noshow">Не пришёл</button><button data-bid="${esc(b.id)}" data-st="cancelled">Отменить</button>`:`<button data-bid="${esc(b.id)}" data-st="booked">Вернуть</button>`}</span></div>`}
+function renderDay(){const k=A.day,cfgT=A.st.days[k]||[],bs=A.st.bookings.filter(b=>b.date===k&&b.status!=='cancelled');
+  const times=[...new Set([...cfgT,...bs.map(b=>b.time)])].sort();
+  $('#day').innerHTML=`<h3 style="font:italic 700 26px 'Playfair Display',serif">${esc(nice(k))}</h3><p class="note">${times.length?`Окон: ${times.length}, занято: ${bs.filter(b=>b.status==='booked').length}`:'Выходной — окон нет.'}</p>`+
+   times.map(t=>{const b=bs.find(x=>x.time===t);return b?bookingRow(b):`<div class="slot"><span class="t">${esc(t)}</span><span class="who"><span class="tag">Свободно</span></span><span class="acts"><button data-del="${esc(t)}">Убрать</button></span></div>`}).join('')+
+   `<form id="addT" class="row" style="margin-top:14px"><div><label for="newT">Добавить время</label><input id="newT" type="time" step="900" required></div><button class="pri">Добавить</button></form>
+   <div class="row" style="margin-top:10px"><button id="tpl">Шаблон: ${esc(A.st.settings.template.join(', '))}</button><button id="off">Сделать выходным</button></div>`}
+function tabList(){const up=A.st.bookings.filter(b=>b.status==='booked'&&b.date>=today());let last='';
+  $('#tab').innerHTML=`<h3>Ближайшие записи</h3>${up.length?up.map(b=>{const h=b.date!==last?`<p class="note" style="margin:18px 0 6px">${esc(nice(b.date))}</p>`:'';last=b.date;return h+bookingRow(b)}).join(''):'<p class="note">Пока нет предстоящих записей.</p>'}`}
+function tabClients(){const map={};for(const b of A.st.bookings)(map[b.phone_key]||=[]).push(b);const s=A.st.settings;
+  const rows=Object.values(map).map(l=>{const d=l.filter(b=>b.status==='done');return{name:l.at(-1).name,phone:l.at(-1).phone,v:d.length,ns:l.filter(b=>b.status==='noshow').length,sum:d.reduce((a,b)=>a+b.total,0)}}).sort((a,b)=>b.v-a.v);
+  const tier=v=>v>=s.goldFrom?['VIP','lac']:v>=s.silverFrom?['Постоянный+','ok']:v>=s.regularFrom?['Постоянный','ok']:['Новый','warn'];
+  $('#tab').innerHTML=`<h3>Клиенты (${rows.length})</h3><p class="note">Визиты считаются по записям с отметкой «Пришёл».</p>${rows.length?`<table class="stack"><thead><tr><th>Клиент</th><th>Статус</th><th class="n">Визитов</th><th class="n">Неявок</th><th class="n">Сумма</th></tr></thead><tbody>${rows.map(r=>{const t=tier(r.v);return`<tr><td>${esc(r.name)}<br><span class="note price">${esc(r.phone)}</span></td><td><span class="tag ${t[1]}">${t[0]}</span></td><td class="n">${r.v}</td><td class="n">${r.ns}</td><td class="n">${tg(r.sum)}</td></tr>`}).join('')}</tbody></table>`:'<p class="note">Клиенты появятся после первых записей.</p>'}`}
+function svcRow(x,i){return`<div class="row" data-i="${i}" data-id="${esc(x.id)}" style="margin-top:8px"><div style="flex:3 1 200px"><label>Название</label><input data-k="name" value="${esc(x.name)}"></div><div><label>Цена, ₸</label><input data-k="price" type="number" min="0" value="${esc(x.price)}"></div><div><label>Минут</label><input data-k="dur" type="number" min="5" value="${esc(x.dur)}"></div><button type="button" data-rm="1" aria-label="Удалить услугу">✕</button></div>`}
+function tabSet(){const s=A.st.settings,n=A.st.notify,f=(id,l,v,t='text',x='')=>`<div><label for="${id}">${l}</label><input id="${id}" type="${t}" value="${esc(v)}" ${x}></div>`;A.qr=undefined;
+  $('#tab').innerHTML=`<form id="sf" class="box"><h3>Профиль</h3><div class="row">${f('sMaster','Имя мастера',s.master)}${f('sTitle','Подзаголовок',s.title)}</div>
+  <div class="row">${f('sCity','Город',s.city)}${f('sAddr','Адрес',s.address)}</div><div class="row">${f('sWa','WhatsApp для клиентов',s.whatsapp,'tel')}${f('sIg','Instagram (без @)',s.instagram)}</div>
+  <h3 style="margin-top:26px">Оплата Kaspi</h3><div class="row">${f('sKp','Номер для перевода',s.kaspiPhone,'tel')}${f('sKn','Имя получателя',s.kaspiName)}</div>${f('sKl','Ссылка на оплату Kaspi (если есть)',s.kaspiLink,'url','placeholder="https://pay.kaspi.kz/..."')}
+  <label for="sQr">QR-код Kaspi (картинка из приложения Kaspi Pay)</label><div class="row"><input id="sQr" type="file" accept="image/png,image/jpeg,image/webp"><span class="note" id="qrState" style="align-self:center">${s.kaspiQr?'Загружен':'Не загружен'}</span>${s.kaspiQr?'<button type="button" id="qrDel">Удалить QR</button>':''}</div>
+  <h3 style="margin-top:26px">Предоплата и скидки</h3><div class="row">${f('sDep','Предоплата для новых, %',s.deposit,'number','min="0" max="100"')}${f('sReg','Без предоплаты с визита №',s.regularFrom,'number','min="1"')}</div>
+  <div class="row">${f('sSf','Скидка 1 с визита №',s.silverFrom,'number','min="1"')}${f('sSp','Скидка 1, %',s.silverPct,'number','min="0" max="90"')}</div><div class="row">${f('sGf','Скидка 2 с визита №',s.goldFrom,'number','min="1"')}${f('sGp','Скидка 2, %',s.goldPct,'number','min="0" max="90"')}</div>
+  ${f('sTpl','Шаблон рабочего дня (время через запятую)',s.template.join(', '))}
+  <h3 style="margin-top:26px">Услуги и цены</h3><div id="svcEd">${s.services.map(svcRow).join('')}</div>
+  <p class="row"><button type="button" id="addSvc">+ Услуга</button><button class="pri">Сохранить</button></p></form>
+  <div class="box" style="margin-top:18px"><h3>Уведомления на телефон</h3><p>WhatsApp: <span class="tag ${n.whatsapp?'ok':'warn'}">${n.whatsapp?'подключён':'не подключён'}</span> &nbsp; Telegram: <span class="tag ${n.telegram?'ok':'warn'}">${n.telegram?'подключён':'не подключён'}</span></p><button id="testN">Отправить тестовое уведомление</button></div>`}
+function readSet(){const v=id=>$('#'+id).value;const s={master:v('sMaster'),title:v('sTitle'),city:v('sCity'),address:v('sAddr'),whatsapp:v('sWa'),instagram:v('sIg'),kaspiPhone:v('sKp'),kaspiName:v('sKn'),kaspiLink:v('sKl'),
+  deposit:+v('sDep'),regularFrom:+v('sReg'),silverFrom:+v('sSf'),silverPct:+v('sSp'),goldFrom:+v('sGf'),goldPct:+v('sGp'),template:v('sTpl').split(/[,\s]+/).filter(t=>/^\d{1,2}:\d{2}$/.test(t)).map(t=>t.padStart(5,'0')).sort(),
+  services:$$('#svcEd [data-i]').map(r=>({id:r.dataset.id,name:r.querySelector('[data-k=name]').value,price:+r.querySelector('[data-k=price]').value,dur:+r.querySelector('[data-k=dur]').value}))};
+  if(A.qr!==undefined)s.kaspiQr=A.qr;else s.kaspiQr=A.st.settings.kaspiQr;return s}
+async function reload(){A.st=await api('GET','/api/admin/state');renderAdmin();refreshFree()}
+async function saveDay(k,times){await api('PUT','/api/admin/days/'+k,{times});await reload()}
+adm.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const k=A.day;
+  try{
+  if(t.dataset.tab){A.tab=t.dataset.tab;renderAdmin()}
+  else if(t.id==='logout'){await api('POST','/api/admin/logout');renderLogin()}
+  else if(t.id==='aPrev'||t.id==='aNext'){let[y,m]=A.ym;m+=t.id==='aNext'?1:-1;if(m<0){m=11;y--}if(m>11){m=0;y++}A.ym=[y,m];tabCal()}
+  else if(t.dataset.ad){A.day=t.dataset.ad;tabCal()}
+  else if(t.dataset.del)await saveDay(k,(A.st.days[k]||[]).filter(x=>x!==t.dataset.del));
+  else if(t.id==='tpl')await saveDay(k,[...(A.st.days[k]||[]),...A.st.settings.template]);
+  else if(t.id==='off'){const keep=(A.st.days[k]||[]).filter(x=>taken(k,x));await saveDay(k,keep);if(keep.length)toast('Окна с записями оставлены — сначала отмените записи')}
+  else if(t.id==='fill'){const[y,m]=A.ym,n=new Date(y,m+1,0).getDate(),days={};for(let d=1;d<=n;d++){const x=new Date(y,m,d),kk=ymd(x);if(kk<today()||!x.getDay()||x.getDay()===6||(A.st.days[kk]||[]).length)continue;days[kk]=[...A.st.settings.template]}
+    if(!Object.keys(days).length){toast('Все будни уже заполнены');return}await api('PUT','/api/admin/days',{days});toast('Добавлено дней: '+Object.keys(days).length);await reload()}
+  else if(t.dataset.bid){await api('PATCH','/api/admin/bookings/'+t.dataset.bid,t.dataset.st?{status:t.dataset.st}:{payStatus:t.dataset.pay});await reload()}
+  else if(t.id==='addSvc'){const i=$$('#svcEd [data-i]').length;$('#svcEd').insertAdjacentHTML('beforeend',svcRow({id:'',name:'Новая услуга',price:5000,dur:60},i));$('#svcEd').lastElementChild.querySelector('input').select()}
+  else if(t.dataset.rm&&t.closest('#svcEd'))t.closest('[data-i]').remove();
+  else if(t.id==='qrDel'){A.qr='';$('#qrState').textContent='Будет удалён после сохранения'}
+  else if(t.id==='testN'){const r=await api('POST','/api/admin/test-notify');const e2=Object.entries(r);toast(e2.length?e2.map(([c,v])=>`${c==='whatsapp'?'WhatsApp':'Telegram'}: ${v?'доставлено':'ошибка'}`).join(', '):'Каналы уведомлений не настроены')}
+  }catch(err){toast(err.message);if(err.status===401)renderLogin()}});
+adm.addEventListener('submit',async e=>{e.preventDefault();try{
+  if(e.target.id==='lf'){await api('POST','/api/admin/login',{password:$('#pw').value});openAdmin()}
+  else if(e.target.id==='addT'){const v=$('#newT').value;if(v)await saveDay(A.day,[...(A.st.days[A.day]||[]),v])}
+  else if(e.target.id==='sf'){await api('PUT','/api/admin/settings',readSet());toast('Настройки сохранены');await reload()}
+  }catch(err){toast(err.message)}});
+adm.addEventListener('change',e=>{if(e.target.id!=='sQr')return;const f=e.target.files[0];if(!f)return;if(f.size>700000){toast('Картинка слишком большая (до 700 КБ)');e.target.value='';return}
+  const r=new FileReader();r.onload=()=>{A.qr=r.result;$('#qrState').textContent='Новый QR будет сохранён'};r.readAsDataURL(f)});
+addEventListener('hashchange',()=>{if(location.hash==='#admin'||!adm.hidden)route()});
+
+/* ================= start ================= */
+buildScene('Татьяна Першина');route();loadPublic();
+}
+</script>
+</body>
+</html>
