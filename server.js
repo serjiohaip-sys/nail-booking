@@ -184,6 +184,13 @@ async function sendToClient(phone, text) {
     return r.ok;
   } catch (e) { console.error('Green API:', e.message); return false; }
 }
+const greenApiOn = () => !!(process.env.GREENAPI_ID && process.env.GREENAPI_TOKEN);
+function reminderText(b, st) {
+  const when = b.date === ymd(new Date()) ? 'сегодня' : b.date === ymd(new Date(Date.now() + 864e5)) ? 'завтра' : b.date.split('-').reverse().join('.');
+  return `Здравствуйте, ${b.name}! Напоминаем о записи ${when} в ${b.time}: ${b.service}.` +
+    ` Мастер ${st.master}${st.address ? ', ' + st.address : ''}.` +
+    ` Если планы изменились, пожалуйста, напишите заранее. Ждём вас! 💅`;
+}
 async function remindClients() {
   if (!(REMIND_HOURS > 0)) return;
   const now = Date.now(), st = await getSettings();
@@ -195,10 +202,7 @@ async function remindClients() {
     await db.run('UPDATE bookings SET reminded_at=? WHERE id=? AND reminded_at IS NULL', [new Date().toISOString(), b.id]);
     // записался совсем недавно или время уже прошло — напоминать незачем
     if (left <= 0 || start - new Date(b.created_at).getTime() < REMIND_HOURS * 36e5) continue;
-    const when = b.date === ymd(new Date(now)) ? 'сегодня' : b.date.split('-').reverse().join('.');
-    const text = `Здравствуйте, ${b.name}! Напоминаем о записи ${when} в ${b.time}: ${b.service}.` +
-      ` Мастер ${st.master}${st.address ? ', ' + st.address : ''}.` +
-      ` Если планы изменились, пожалуйста, напишите заранее. Ждём вас! 💅`;
+    const text = reminderText(b, st);
     if (await sendToClient(b.phone, text)) {
       notifyMaster(`🔔 Клиенту отправлено напоминание: ${b.name}, ${b.time}`);
     } else {
@@ -354,8 +358,10 @@ async function api(req, res, url) {
       await expireUnpaid();
       const days = {};
       for (const r of await db.all('SELECT date,times FROM days')) days[r.date] = JSON.parse(r.times);
-      const bookings = (await db.all('SELECT * FROM bookings ORDER BY date, time')).map(({ token, ...b }) => b);
-      return send(res, 200, { settings: s, days, bookings, notify: channels(), storage: db.kind });
+      const t0 = ymd(new Date());
+      const bookings = (await db.all('SELECT * FROM bookings ORDER BY date, time')).map(({ token, ...b }) =>
+        b.status === 'booked' && b.date >= t0 ? { ...b, remind_text: reminderText(b, s) } : b);
+      return send(res, 200, { settings: s, days, bookings, notify: { ...channels(), autoRemind: greenApiOn() }, storage: db.kind });
     }
     if (p === '/api/admin/settings' && m === 'PUT') {
       const b = await readBody(req), n = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v) || 0)));
@@ -389,6 +395,18 @@ async function api(req, res, url) {
           cancel_reason=CASE WHEN ?='cancelled' THEN COALESCE(cancel_reason,'master') ELSE NULL END WHERE id=?`, [status, pay, pay, status, cur.id]);
       } catch (e) { if (isUnique(e)) return send(res, 409, { error: 'Это время уже занято другой записью' }); throw e; }
       return send(res, 200, { ok: true });
+    }
+    if ((mm = /^\/api\/admin\/bookings\/([a-f0-9]{12})\/remind$/.exec(p)) && m === 'POST') { // кнопка «Напомнить»
+      const b = await bookingById(mm[1]);
+      if (!b) return send(res, 404, { error: 'Запись не найдена' });
+      if (b.status !== 'booked') return send(res, 409, { error: 'Запись уже не активна' });
+      let sent = false;
+      if (greenApiOn()) {
+        sent = await sendToClient(b.phone, reminderText(b, s));
+        if (!sent) return send(res, 502, { error: 'WhatsApp не отправил сообщение — проверьте Green API' });
+      }
+      await db.run('UPDATE bookings SET reminded_at=? WHERE id=?', [new Date().toISOString(), b.id]);
+      return send(res, 200, { ok: true, sent });
     }
     if (p === '/api/admin/bookings' && m === 'POST') { // мастер записывает клиента сам (звонок, директ)
       const b = await readBody(req);

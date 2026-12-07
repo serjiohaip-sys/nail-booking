@@ -177,6 +177,7 @@ footer a{color:#fff;font-weight:700}
 .slot .t{font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;min-width:62px}
 .slot .who{flex:1 1 200px}.slot .acts{display:flex;gap:6px;flex-wrap:wrap}
 .slot .acts button{min-height:40px;padding:6px 12px;font-size:14px}
+.slot .acts a.btn{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;font-size:14px;border-radius:12px;background:#25d366;color:#fff;font-weight:700;text-decoration:none}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>*{flex:1 1 130px}.row>button,.row>a{flex:0 0 auto}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -315,6 +316,7 @@ async function demoApi(m,p,b){D||=dLoad();await wait(120);const s=D.settings;let
   if(p==='/api/admin/settings'){D.settings={...s,...b};dSave();return{settings:D.settings}}
   if(mm=/^\/api\/admin\/days\/([\d-]+)$/.exec(p)){const t=[...new Set(b.times)].sort();if(t.length)D.days[mm[1]]=t;else delete D.days[mm[1]];dSave();return{ok:true}}
   if(p==='/api/admin/days'){for(const[k,t]of Object.entries(b.days)){if(t.length)D.days[k]=t;else delete D.days[k]}dSave();return{ok:true}}
+  if(mm=/^\/api\/admin\/bookings\/(\w+)\/remind$/.exec(p)){const r=D.bookings.find(x=>x.id===mm[1]);if(r){r.reminded_at=new Date().toISOString();dSave()}return{ok:true,sent:false}}
   if(mm=/^\/api\/admin\/bookings\/(\w+)$/.exec(p)){const r=D.bookings.find(x=>x.id===mm[1]);if(b.status==='booked'&&D.bookings.some(x=>x!==r&&x.status==='booked'&&x.date===r.date&&x.time===r.time))err(409,'Это время уже занято другой записью');if(b.status)r.status=b.status;if(b.payStatus)r.pay_status=b.payStatus;if(r.pay_status!=='pending')r.expires_at=null;dSave();return{ok:true}}
   if(p==='/api/admin/test-notify')return{};
   err(404,'Не найдено')}
@@ -474,9 +476,13 @@ function tabCal(){const[y,m]=A.ym,t=today(),days=A.st.days;
   $('#tab').innerHTML=`<div class="acal"><div><div class="cal"><div class="calh"><button id="aPrev" aria-label="Предыдущий месяц">‹</button><span>${MONTHS[m]} ${y}</span><button id="aNext" aria-label="Следующий месяц">›</button></div><div class="grid">${calHTML(y,m,(k,d)=>{const all=days[k]||[],f=all.filter(x=>!taken(k,x)).length;return`<button type="button" data-ad="${k}" class="${all.length?'free':''} ${A.day===k?'sel':''} ${k===t?'today':''}">${d}${all.length?`<span class="cnt">${f}</span>`:''}</button>`})}</div></div>
    <p class="note">Цифра — свободные окна. Нажмите на день, чтобы изменить.</p><button id="fill">Заполнить будни месяца шаблоном</button></div><div id="day"></div></div>`;
   renderDay()}
+function remText(b){return b.remind_text||`Здравствуйте, ${b.name}! Напоминаем о записи ${b.date===today()?'сегодня':nice(b.date)} в ${b.time}: ${b.service}. Ждём вас! 💅`}
+function remindBtn(b){if(b.status!=='booked'||b.date<today())return'';const l=b.reminded_at?'Напомнить ещё раз':'🔔 Напомнить';
+  if(A.st.notify.autoRemind)return`<button data-remind="${esc(b.id)}">${l}</button>`;
+  const wa=waLink(b.phone);return wa?`<a class="btn" data-remind="${esc(b.id)}" data-open="1" href="${wa}?text=${encodeURIComponent(remText(b))}" target="_blank" rel="noopener">${l}</a>`:''}
 function bookingRow(b){const s=STL[b.status]||STL.booked,p=PAYL[b.pay_status]||PAYL.none,wa=waLink(b.phone);
-  return`<div class="slot"><span class="t">${esc(b.time)}</span><span class="who"><b>${esc(b.name)}</b> · ${wa?`<a class="price" href="${wa}" target="_blank" rel="noopener">${esc(b.phone)}</a>`:`<span class="price">${esc(b.phone)}</span>`}<br>${esc(b.service)} · <span class="price">${tg(b.total)}</span>${b.discount?` <span class="note">(−${b.discount}%)</span>`:''}<br><span class="tag ${s[1]}">${s[0]}</span> <span class="tag ${p[1]}">${p[0]}${b.deposit?' · '+tg(b.deposit):''}</span>${b.comment?`<br><span class="note">«${esc(b.comment)}»</span>`:''}</span>
-  <span class="acts">${(b.pay_status==='claimed'||b.pay_status==='pending')&&b.status==='booked'?`<button data-bid="${esc(b.id)}" data-pay="paid">Предоплата получена</button>`:''}${b.status==='booked'?`<button data-bid="${esc(b.id)}" data-st="done">Пришёл</button><button data-bid="${esc(b.id)}" data-st="noshow">Не пришёл</button><button data-bid="${esc(b.id)}" data-st="cancelled">Отменить</button>`:`<button data-bid="${esc(b.id)}" data-st="booked">Вернуть</button>`}</span></div>`}
+  return`<div class="slot"><span class="t">${esc(b.time)}</span><span class="who"><b>${esc(b.name)}</b> · ${wa?`<a class="price" href="${wa}" target="_blank" rel="noopener">${esc(b.phone)}</a>`:`<span class="price">${esc(b.phone)}</span>`}<br>${esc(b.service)} · <span class="price">${tg(b.total)}</span>${b.discount?` <span class="note">(−${b.discount}%)</span>`:''}<br><span class="tag ${s[1]}">${s[0]}</span> <span class="tag ${p[1]}">${p[0]}${b.deposit?' · '+tg(b.deposit):''}</span>${b.reminded_at?' <span class="tag ok">🔔 Напомнили</span>':''}${b.comment?`<br><span class="note">«${esc(b.comment)}»</span>`:''}</span>
+  <span class="acts">${remindBtn(b)}${(b.pay_status==='claimed'||b.pay_status==='pending')&&b.status==='booked'?`<button data-bid="${esc(b.id)}" data-pay="paid">Предоплата получена</button>`:''}${b.status==='booked'?`<button data-bid="${esc(b.id)}" data-st="done">Пришёл</button><button data-bid="${esc(b.id)}" data-st="noshow">Не пришёл</button><button data-bid="${esc(b.id)}" data-st="cancelled">Отменить</button>`:`<button data-bid="${esc(b.id)}" data-st="booked">Вернуть</button>`}</span></div>`}
 function renderDay(){const k=A.day,cfgT=A.st.days[k]||[],bs=A.st.bookings.filter(b=>b.date===k&&b.status!=='cancelled');
   const times=[...new Set([...cfgT,...bs.map(b=>b.time)])].sort();
   $('#day').innerHTML=`<h3 style="font:italic 700 26px 'Playfair Display',serif">${esc(nice(k))}</h3><p class="note">${times.length?`Окон: ${times.length}, занято: ${bs.filter(b=>b.status==='booked').length}`:'Выходной — окон нет.'}</p>`+
@@ -508,7 +514,7 @@ function readSet(){const v=id=>$('#'+id).value;const s={master:v('sMaster'),titl
   if(A.qr!==undefined)s.kaspiQr=A.qr;else s.kaspiQr=A.st.settings.kaspiQr;return s}
 async function reload(){A.st=await api('GET','/api/admin/state');renderAdmin();refreshFree()}
 async function saveDay(k,times){await api('PUT','/api/admin/days/'+k,{times});await reload()}
-adm.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const k=A.day;
+adm.addEventListener('click',async e=>{const t=e.target.closest('button,a[data-remind]');if(!t)return;const k=A.day;
   try{
   if(t.dataset.tab){A.tab=t.dataset.tab;renderAdmin()}
   else if(t.id==='logout'){await api('POST','/api/admin/logout');renderLogin()}
@@ -522,6 +528,8 @@ adm.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)
   else if(t.id==='off'){const keep=(A.st.days[k]||[]).filter(x=>taken(k,x));await saveDay(k,keep);if(keep.length)toast('Окна с записями оставлены — сначала отмените записи')}
   else if(t.id==='fill'){const[y,m]=A.ym,n=new Date(y,m+1,0).getDate(),days={};for(let d=1;d<=n;d++){const x=new Date(y,m,d),kk=ymd(x);if(kk<today()||!x.getDay()||x.getDay()===6||(A.st.days[kk]||[]).length)continue;days[kk]=[...A.st.settings.template]}
     if(!Object.keys(days).length){toast('Все будни уже заполнены');return}await api('PUT','/api/admin/days',{days});toast('Добавлено дней: '+Object.keys(days).length);await reload()}
+  else if(t.dataset.remind){if(t.dataset.open){api('POST','/api/admin/bookings/'+t.dataset.remind+'/remind').then(reload).catch(()=>{});return}
+    t.disabled=true;try{await api('POST','/api/admin/bookings/'+t.dataset.remind+'/remind');toast('Напоминание отправлено клиенту в WhatsApp')}catch(e){toast(e.message)}await reload()}
   else if(t.dataset.bid){await api('PATCH','/api/admin/bookings/'+t.dataset.bid,t.dataset.st?{status:t.dataset.st}:{payStatus:t.dataset.pay});await reload()}
   else if(t.id==='addSvc'){const i=$$('#svcEd [data-i]').length;$('#svcEd').insertAdjacentHTML('beforeend',svcRow({id:'',name:'Новая услуга',price:5000,dur:60},i));$('#svcEd').lastElementChild.querySelector('input').select()}
   else if(t.dataset.rm&&t.closest('#svcEd'))t.closest('[data-i]').remove();

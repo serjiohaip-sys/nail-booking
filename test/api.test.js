@@ -132,6 +132,18 @@ test('напоминание клиенту в WhatsApp за 5 часов до �
   await db.run(`UPDATE bookings SET status='cancelled' WHERE id LIKE 'a0000000000%'`);
 });
 
+test('кнопка «Напомнить» в кабинете', async () => {
+  const st = (await call('GET', '/api/admin/state', null, true)).body;
+  const b = st.bookings.find((x) => x.status === 'booked' && x.date >= DAY);
+  assert.match(b.remind_text, /Напоминаем о записи/);
+  assert.equal(st.notify.autoRemind, false);
+  assert.equal((await call('POST', `/api/admin/bookings/${b.id}/remind`)).status, 401);
+  const r = await call('POST', `/api/admin/bookings/${b.id}/remind`, null, true);
+  assert.deepEqual(r.body, { ok: true, sent: false });
+  const after = (await call('GET', '/api/admin/state', null, true)).body.bookings.find((x) => x.id === b.id);
+  assert.ok(after.reminded_at);
+});
+
 test('мастер записывает клиента вручную и скачивает копию базы', async () => {
   assert.equal((await call('POST', '/api/admin/bookings', { date: DAY, time: '19:30', name: 'По звонку', phone: '+77070000002', serviceId: 's1' })).status, 401);
   assert.equal((await call('POST', '/api/admin/bookings', { date: DAY, time: '19:30', name: 'По звонку', phone: '+77070000002', serviceId: 's1' }, true)).status, 201);
